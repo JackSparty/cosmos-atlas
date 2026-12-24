@@ -8,7 +8,7 @@
     "build": "vite build",
     "fetch-assets": "node tools/fetch-assets.mjs",
     "check-positions": "node tools/check-positions.mjs",
-    "phone": "vite --host"
+    "phone": "vite build && vite preview --host --port 4180 --strictPort"
   },
   "dependencies": {
     "three": "^0.188.0"

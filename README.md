@@ -3,7 +3,10 @@
 A real-time map of the cosmos, made to be explored on a phone. It starts with the Solar System.
 It is not a physics simulator: there are no collisions or gravity experiments.
 
-**To run it:** double-click `Start Cosmos Atlas.cmd`.
+**To run it on the PC:** double-click `Start Cosmos Atlas.cmd`.
+
+**To open it on an iPhone:** double-click `Start for iPhone.cmd`, then type the Network address it shows into Safari.
+The iPhone must be on the same Wi-Fi. Only the finished app is shared, not this folder. Use it on home Wi-Fi only.
 
 ## What is where
 

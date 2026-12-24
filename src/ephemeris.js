@@ -68,6 +68,16 @@ function solveKepler(meanAnomaly, e) {
   return E;
 }
 
+// An ellipse from its elements: size in km, angles in degrees from the ecliptic.
+export function orbitFrom(a, e, inclination, nodeDegrees, argument, meanAnomaly) {
+  const w = argument * RAD, O = nodeDegrees * RAD, i = inclination * RAD;
+  const [cw, sw, cO, sO, ci, si] = [Math.cos(w), Math.sin(w), Math.cos(O), Math.sin(O), Math.cos(i), Math.sin(i)];
+  return {
+    a, e, E: solveKepler(wrap180(meanAnomaly) * RAD, e),
+    P: [cw * cO - sw * sO * ci, cw * sO + sw * cO * ci, sw * si],
+    Q: [-sw * cO - cw * sO * ci, -sw * sO + cw * cO * ci, cw * si],
+  };
+}
 // The orbit's shape and orientation at this time, plus where along it the planet is (E).
 export function planetOrbit(id, ms) {
   const T = daysSinceJ2000(ms) / 36525;
@@ -80,14 +90,7 @@ export function planetOrbit(id, ms) {
     const [b, c, s, f] = TABLE_2B[id];
     M += b * T * T + c * Math.cos(f * T * RAD) + s * Math.sin(f * T * RAD);
   }
-  const w = (peri - node) * RAD, O = node * RAD, i = I * RAD;
-  const [cw, sw, cO, sO, ci, si] = [Math.cos(w), Math.sin(w), Math.cos(O), Math.sin(O), Math.cos(i), Math.sin(i)];
-  return {
-    a: a * AU_KM, e,
-    E: solveKepler(wrap180(M) * RAD, e),
-    P: [cw * cO - sw * sO * ci, cw * sO + sw * cO * ci, sw * si],
-    Q: [-sw * cO - cw * sO * ci, -sw * sO + cw * cO * ci, cw * si],
-  };
+  return orbitFrom(a * AU_KM, e, I, node, peri - node, M);
 }
 
 export function pointOnOrbit(orbit, E, out = [0, 0, 0]) {

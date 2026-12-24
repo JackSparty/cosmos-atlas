@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BODIES, byId, moonsOf } from './bodies.js';
 import { AU_KM, DAY_MS, MIN_MS, MAX_MS, rotationHours, moonPeriodDays, moonDistance } from './ephemeris.js';
 import { createScene, KM_PER_UNIT } from './scene.js';
+import { readAsteroids, describe, trustedYears, FAMOUS } from './asteroids.js';
 import { createCameraRig } from './camera.js';
 
 const $ = (id) => document.getElementById(id);
@@ -65,7 +66,11 @@ $('date').onchange = (e) => {
 };
 
 // ---- Going places ---------------------------------------------------------
-const OVERVIEWS = { inner: ['Inner planets', 1.75], whole: ['Whole system', 33] };
+const OVERVIEWS = { inner: ['Inner planets', 1.75], belt: ['Asteroids', 5.7], whole: ['Whole system', 33], kuiper: ['Kuiper Belt', 50] };
+const REGIONS = {
+  belt: ['Real asteroids, real orbits', 'Asteroids', 'Each dot is a real asteroid, placed where its orbit puts it at this time. Tap one to see its name. Green groups are Trojans, which share Jupiter’s orbit. Red ones come close to Earth’s orbit.', ['belt', 'trojan', 'near']],
+  kuiper: ['Real objects, real orbits', 'Kuiper Belt', 'Icy worlds beyond Neptune, left over from when the planets formed. Pluto is one of them. Tap a dot to see its name.', ['kuiper']],
+};
 let focus = space.find.sun, place = 'inner';
 const rig = createCameraRig(space.camera, view, { onTap: tap });
 
@@ -74,7 +79,46 @@ function moveFocus(item, options) {
   focus = item;
   space.setSystem(item.body.parent ?? item.body.id);
   rig.flyTo({ from, min: item.radius * 1.12, ...options });
+  // Only one asteroid that is not famous is kept at a time.
+  if (picked && picked !== item.body.id) { dropPicked(); }
 }
+let rocks = null, picked = null;
+function addRock(k) {
+  const id = 'rock-' + k;
+  if (byId[id]) return id;
+  byId[id] = describe(rocks, k);
+  space.addRock(byId[id]);
+  addMarker(id);
+  return id;
+}
+function dropPicked() {
+  const at = markers.findIndex((m) => m.id === picked);
+  markers.splice(at, 1)[0].element.remove();
+  space.removeRock(picked);
+  delete byId[picked];
+  picked = null;
+}
+function visitRock(k) {
+  const known = byId['rock-' + k], id = addRock(k);
+  visit(id);
+  if (!known) picked = id;
+}
+async function loadAsteroids() {
+  const [info, bytes] = await Promise.all(['asteroids.json', 'asteroids.bin'].map(async (file) => {
+    const response = await fetch('/data/' + file);
+    if (!response.ok) throw new Error(file);
+    return file.endsWith('json') ? response.json() : response.arrayBuffer();
+  }));
+  rocks = readAsteroids(info, bytes);
+  space.addAsteroids(rocks);
+  space.setTime(time.ms);
+  for (const [name] of FAMOUS) {
+    const k = rocks.indexOf(name);
+    if (k >= 0) addRock(k);
+  }
+  if (REGIONS[place]) showCard();
+}
+const yearsAway = () => Math.abs(rocks.daysFromEpoch(time.ms)) / 365.25;
 function visit(id) {
   const item = space.find[id];
   place = id;
@@ -132,12 +176,17 @@ const gap = (a, b) => Math.hypot(a.km[0] - b.km[0], a.km[1] - b.km[1], a.km[2] -
 
 function showCard() {
   for (const b of $('places').children) {
-    const current = b.dataset.key === place || (place !== 'moon' && b.dataset.key === byId[place]?.parent);
+    const current = b.dataset.key === place || (place !== 'moon' && b.dataset.key === (byId[place]?.parent ?? byId[place]?.home));
     b.setAttribute('aria-current', current);
     if (current) $('places').scrollTo({ left: b.offsetLeft - $('places').offsetLeft - $('places').clientWidth / 2 + b.offsetWidth / 2, behavior: 'smooth' });
   }
-  const body = byId[place];
-  $('card').hidden = !body;
+  const body = byId[place], region = REGIONS[place];
+  $('card').hidden = !body && !region;
+  if (region) {
+    [$('kind').textContent, $('name').textContent, $('about').textContent] = region;
+    showFacts();
+    showChoices(FAMOUS.filter((f) => f[1] === place && rocks).map(([name]) => [name, () => visitRock(rocks.indexOf(name))]));
+  }
   if (body) {
     $('kind').textContent = body.kind;
     $('name').textContent = body.name;
@@ -148,11 +197,18 @@ function showCard() {
   frame();
 }
 function showFamily(body) {
+  if (body.home) {
+    const others = FAMOUS.filter((f) => f[1] === body.home).map(([name]) => [name, () => visitRock(rocks.indexOf(name)), name === body.name]);
+    showChoices([['See them all', () => overview(body.home)], ...others]);
+    return;
+  }
   const planet = body.parent ?? body.id, moons = moonsOf(planet);
-  $('system').hidden = !moons.length;
-  if (!moons.length) return;
   const entries = moons.map((m) => [m.name, () => visit(m.id), m.id === place]);
-  entries.unshift(body.parent ? [byId[planet].name, () => visit(planet)] : [moons.length > 1 ? 'See all moons' : 'See its moon', () => family(planet)]);
+  if (moons.length) entries.unshift(body.parent ? [byId[planet].name, () => visit(planet)] : [moons.length > 1 ? 'See all moons' : 'See its moon', () => family(planet)]);
+  showChoices(entries);
+}
+function showChoices(entries) {
+  $('system').hidden = !entries.length;
   $('system').replaceChildren(...entries.map(([label, go, current]) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -163,8 +219,14 @@ function showFamily(body) {
   }));
 }
 function showFacts() {
+  if ($('card').hidden) return;
+  if (REGIONS[place]) {
+    const shown = rocks?.groups.filter((g) => REGIONS[place][3].includes(g.id)).reduce((sum, g) => sum + g.count, 0);
+    listFacts([['Shown here', rocks ? number(shown, 6) : 'Loading…'], ...(rocks ? [['Orbits saved from JPL', new Date(rocks.retrieved).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })]] : [])]);
+    return;
+  }
   const body = byId[place];
-  if (!body || $('card').hidden) return;
+  if (!body) return;
   const item = space.find[place], { sun, earth } = space.find;
   const facts = [[body.size ? 'Size' : 'Width', body.size ?? kilometres(body.radius * 2)]];
   if (body.parent && body.parent !== 'earth') facts.push(['From ' + byId[body.parent].name, kilometres(gap(item, space.find[body.parent]))]);
@@ -172,8 +234,11 @@ function showFacts() {
   if (body.id !== 'earth') facts.push(['From Earth', kilometres(gap(item, earth))]);
   if (body.id !== 'earth') facts.push(['Its light reaches us in', duration(gap(item, earth) / 299792.458)]);
   if (body.parent) facts.push(['Circles ' + byId[body.parent].name + ' in', spinText(moonPeriodDays(body.id) * 24)]);
-  else facts.push(['Turns once in', spinText(rotationHours(body.id))]);
+  else if (!body.home) facts.push(['Turns once in', spinText(rotationHours(body.id))]);
   if (body.year) facts.push(['Circles the Sun in', body.year < 1000 ? number(body.year) + ' days' : number(body.year / 365.25) + ' years']);
+  listFacts(facts);
+}
+function listFacts(facts) {
   $('facts').replaceChildren(...facts.map(([term, value]) => {
     const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
     dt.textContent = term; dd.textContent = value;
@@ -187,20 +252,38 @@ $('close').onclick = () => { $('card').hidden = true; frame(); view.focus({ prev
 // ---- View options ---------------------------------------------------------
 $('soft').onchange = (e) => space.setSoftLight(e.target.checked);
 $('orbits').onchange = (e) => space.setOrbits(e.target.checked);
+let asteroidsOn = true;
+$('asteroids').onchange = (e) => { asteroidsOn = e.target.checked; };
+// Say so when asteroids are hidden or doubtful because the date is too far away.
+function showHint() {
+  const body = byId[place];
+  let text = '';
+  if (rocks && asteroidsOn) {
+    const away = yearsAway();
+    if (body?.home && away > trustedYears(body.group)) text = 'At this date, this asteroid’s position is only a rough guess.';
+    else if (place === 'belt' && away > trustedYears('belt')) text = 'Asteroids are hidden at this date, because their positions can only be trusted within 10 years of today.';
+    else if (place === 'belt' && away > trustedYears('near')) text = 'Near-Earth asteroids are hidden at this date. Their positions can only be trusted within 2 years of today.';
+    else if (place === 'kuiper' && away > trustedYears('kuiper')) text = 'These objects are hidden at this date, because their positions can only be trusted within 50 years of today.';
+  }
+  if ($('hint').textContent !== text) $('hint').textContent = text;
+  $('hint').hidden = !text;
+}
 $('names').onchange = (e) => { $('labels').hidden = !e.target.checked; };
 view.addEventListener('pointerdown', () => { $('options').open = false; $('date').blur(); });
 
 // ---- Markers and tapping --------------------------------------------------
 const PRIORITY = ['sun', 'jupiter', 'saturn', 'earth', 'mars', 'venus', 'mercury', 'uranus', 'neptune', 'pluto', 'moon', ...BODIES.filter((b) => b.parent && b.id !== 'moon').map((b) => b.id)];
-const markers = PRIORITY.map((id) => {
+const markers = [];
+function addMarker(id) {
   const element = document.createElement('div'), ring = document.createElement('i'), text = document.createElement('span');
   element.className = id;
   element.style.setProperty('--tint', byId[id].color);
   text.textContent = byId[id].name;
   element.append(ring, text);
   $('labels').append(element);
-  return { id, item: space.find[id], element, ring, text, width: byId[id].name.length * 7.5 + 8, x: 0, y: 0, size: 0, depth: 0, visible: false };
-});
+  markers.push({ id, item: space.find[id], element, ring, text, width: byId[id].name.length * 7.5 + 8, x: 0, y: 0, size: 0, depth: 0, visible: false });
+}
+PRIORITY.forEach(addMarker);
 const point = new THREE.Vector3(), eye = new THREE.Vector3();
 let screen = { w: 1, h: 1 };
 
@@ -216,6 +299,9 @@ function placeMarkers() {
     m.x = (point.x + 1) / 2 * screen.w;
     m.y = (1 - point.y) / 2 * screen.h;
     m.visible = m.depth > 0 && m.x > -40 && m.x < screen.w + 40 && m.y > -40 && m.y < screen.h + 40;
+    // Asteroid names appear in their own view, or for the one being visited.
+    const { home, group } = byId[m.id];
+    if (home && m.id !== place) m.visible &&= asteroidsOn && home === place && yearsAway() < trustedYears(group);
   }
   const shown = [], boxes = [];
   const ordered = [...markers].sort((a, b) => (b.id === place) - (a.id === place));
@@ -245,7 +331,9 @@ function tap(x, y) {
     const miss = Math.hypot(m.x - x, m.y - y) - Math.max(0, m.size);
     if (miss < 24 && miss < score) { best = m; score = miss; }
   }
-  if (best) visit(best.id);
+  if (best) { visit(best.id); return; }
+  const k = rocks ? space.rockAt(x, y, screen.w, screen.h, 16) : -1;
+  if (k >= 0) visitRock(k);
 }
 
 // ---- Drawing --------------------------------------------------------------
@@ -281,9 +369,11 @@ function loop(now) {
   const planet = space.find[focus.body.parent ?? focus.body.id], moons = moonsOf(planet.body.id);
   const reach = moons.length ? Math.max(...moons.map((m) => moonDistance(m.id))) / KM_PER_UNIT : 1;
   space.fadeOrbits(focus.body.id, THREE.MathUtils.clamp(rig.distance / planet.radius / 400, 0.16, 1), moons.length ? THREE.MathUtils.clamp(2 - rig.distance / (reach * 10), 0, 1) : 0);
+  const au = rig.distance * KM_PER_UNIT / AU_KM;
+  space.showClouds(asteroidsOn, THREE.MathUtils.smoothstep(au, 0.3, 2) * (1 - 0.7 * THREE.MathUtils.smoothstep(au, 30, 110)), THREE.MathUtils.smoothstep(au, 15, 60));
   space.render(now / 1000);
   placeMarkers();
-  if (now - told > 250) { told = now; showDate(); showFacts(); }
+  if (now - told > 250) { told = now; showDate(); showFacts(); showHint(); }
 }
 
 resize();
@@ -291,4 +381,5 @@ space.setTime(time.ms);
 showTime();
 overview('inner');
 requestAnimationFrame(loop);
-if (import.meta.env.DEV) window.atlas = { space, rig, time, visit, family, overview, markers };
+loadAsteroids().catch(() => notify('The asteroids did not load. Everything else still works.'));
+if (import.meta.env.DEV) window.atlas = { space, rig, time, visit, visitRock, family, overview, markers, rocks: () => rocks };

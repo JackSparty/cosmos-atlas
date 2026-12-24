@@ -3,6 +3,7 @@
 // that keeps numbers small near the camera and prevents shaking at large distances.
 import * as THREE from 'three';
 import { BODIES } from './bodies.js';
+import { asteroidOrbit, trustedYears, ROCK_COLOURS } from './asteroids.js';
 import { heliocentric, planetOrbit, pointOnOrbit, moonFromEarth, moonOrbit, lockedAxes, bodyAxes, skyDirection, DAY_MS } from './ephemeris.js';
 
 export const KM_PER_UNIT = 1000;
@@ -18,7 +19,7 @@ export function createScene(canvas, onMapFailed) {
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.setClearColor(0x04060a);
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(42, 1, 0.0005, 1e8);
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.00001, 1e8);
   const world = new THREE.Group();
   scene.add(world);
 
@@ -96,8 +97,79 @@ export function createScene(canvas, onMapFailed) {
     }
   }
 
+  // ---- Asteroids: one cloud of points per group, moved along their orbits on the graphics card.
+  let rocks = null, rockDays = 0;
+  const clouds = [];
+  function addAsteroids(data) {
+    rocks = data;
+    for (const group of data.groups) {
+      const cloud = rockCloud(data, group, renderer.getPixelRatio());
+      cloud.visible = false;
+      world.add(cloud);
+      clouds.push({ group, cloud, limit: trustedYears(group.id) * 365.25 });
+    }
+  }
+  // Give one asteroid a globe, an orbit line and a place to visit.
+  function addRock(body) {
+    const radius = body.radius / KM_PER_UNIT, group = new THREE.Group();
+    const material = new THREE.MeshStandardMaterial({ color: 0x8d867c, roughness: 1, metalness: 0 });
+    const mesh = new THREE.Mesh(sphere, material);
+    mesh.scale.setScalar(radius);
+    group.add(mesh);
+    world.add(group);
+    const item = { body, radius, group, km: [0, 0, 0], position: group.position, orbit: addOrbit(world, body.color), rock: true };
+    items.push(item);
+    find[body.id] = item;
+    moveRock(item);
+    return item;
+  }
+  function removeRock(id) {
+    const item = find[id];
+    items.splice(items.indexOf(item), 1);
+    delete find[id];
+    world.remove(item.group, item.orbit);
+    item.group.children[0].material.dispose();
+    item.orbit.geometry.dispose();
+    item.orbit.material.dispose();
+  }
+  function moveRock(it) {
+    it.path = asteroidOrbit(it.body.elements, rockDays);
+    it.km = pointOnOrbit(it.path, it.path.E);
+    toScene(it.km, it.group.position).divideScalar(KM_PER_UNIT);
+    it.orbit.position.copy(it.group.position);
+  }
+  // `near` and `far` fade the clouds: nearby ones vanish beside a planet, the Kuiper Belt when zoomed in.
+  function showClouds(on, near, far) {
+    for (const { group, cloud, limit } of clouds) {
+      const opacity = group.id === 'kuiper' ? far : near;
+      cloud.material.uniforms.opacity.value = opacity;
+      cloud.visible = on && opacity > 0.02 && Math.abs(rockDays) < limit;
+    }
+  }
+  // The asteroid drawn closest to a point on the screen.
+  function rockAt(x, y, width, height, reach) {
+    let best = -1, score = reach;
+    const p = new THREE.Vector3();
+    for (const { group, cloud } of clouds) {
+      if (!cloud.visible) continue;
+      for (let k = group.first; k < group.first + group.count; k++) {
+        const o = asteroidOrbit(rocks.get(k), rockDays);
+        toScene(pointOnOrbit(o, o.E, scratch), p).divideScalar(KM_PER_UNIT).add(world.position).project(camera);
+        if (p.z > 1) continue;
+        const miss = Math.hypot((p.x + 1) / 2 * width - x, (1 - p.y) / 2 * height - y);
+        if (miss < score) { score = miss; best = k; }
+      }
+    }
+    return best;
+  }
+
   function setTime(ms) {
+    if (rocks) {
+      rockDays = rocks.daysFromEpoch(ms);
+      for (const { cloud } of clouds) cloud.material.uniforms.days.value = rockDays;
+    }
     for (const it of items) {
+      if (it.rock) { moveRock(it); continue; }
       const id = it.body.id;
       const distant = it.body.parent && id !== 'moon'; // every moon except our own
       if (distant) {
@@ -115,7 +187,7 @@ export function createScene(canvas, onMapFailed) {
     if (Math.abs(ms - orbitsAt) < 60000) return;
     orbitsAt = ms;
     for (const it of items) {
-      if (!it.orbit || (it.body.parent && it.body.parent !== system)) continue;
+      if (!it.orbit || (it.body.parent && it.body.parent !== system) || (it.rock && it.body.id !== system)) continue;
       if (it.body.id === 'moon') traceMoon(it, ms);
       else traceEllipse(it, it.path ?? planetOrbit(it.body.id, ms));
     }
@@ -168,6 +240,7 @@ export function createScene(canvas, onMapFailed) {
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     if (stars) stars.material.uniforms.scale.value = renderer.getPixelRatio();
+    for (const { cloud } of clouds) cloud.material.uniforms.scale.value = renderer.getPixelRatio();
   }
 
   async function loadStars() {
@@ -180,6 +253,7 @@ export function createScene(canvas, onMapFailed) {
 
   return {
     renderer, camera, world, items, find, setTime, render, resize, loadStars,
+    addAsteroids, addRock, removeRock, showClouds, rockAt,
     setSoftLight: (on) => { fill.intensity = on ? 0.5 : 0.012; },
     setOrbits: (on) => { orbitsOn = on; },
     // The planet whose moons matter now: load their maps and draw their paths.
@@ -187,12 +261,56 @@ export function createScene(canvas, onMapFailed) {
     fadeOrbits(focusId, planets, moons) {
       for (const { body, orbit } of items) {
         if (!orbit) continue;
-        const opacity = body.parent ? (body.parent === system ? moons : 0) : body.id === focusId ? 1 : planets;
+        const opacity = body.parent ? (body.parent === system ? moons : 0) : body.id === focusId ? 1 : body.elements ? 0 : planets;
         orbit.material.opacity = opacity;
         orbit.visible = orbitsOn && opacity > 0.01;
       }
     },
   };
+}
+
+function rockCloud(data, { id, first, count }, pixelRatio) {
+  const along = new Float32Array(count * 3), across = new Float32Array(count * 3), motion = new Float32Array(count * 3), size = new Float32Array(count);
+  const rad = Math.PI / 180, brightest = data.get(first).H, faintest = data.get(first + count - 1).H;
+  for (let k = 0; k < count; k++) {
+    const el = data.get(first + k), o = asteroidOrbit(el, 0), long = o.a / KM_PER_UNIT, short = long * Math.sqrt(1 - o.e * o.e);
+    along.set([o.P[0] * long, o.P[2] * long, -o.P[1] * long], k * 3);
+    across.set([o.Q[0] * short, o.Q[2] * short, -o.Q[1] * short], k * 3);
+    motion.set([el.e, el.M * rad, el.rate * rad], k * 3);
+    size[k] = THREE.MathUtils.clamp((faintest - el.H) / Math.max(1, faintest - brightest), 0, 1);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(along, 3));
+  geometry.setAttribute('across', new THREE.BufferAttribute(across, 3));
+  geometry.setAttribute('motion', new THREE.BufferAttribute(motion, 3));
+  geometry.setAttribute('size', new THREE.BufferAttribute(size, 1));
+  const points = new THREE.Points(geometry, new THREE.ShaderMaterial({
+    uniforms: { days: { value: 0 }, base: { value: id === 'kuiper' || id === 'trojan' ? 2.4 : 1.5 }, scale: { value: pixelRatio }, opacity: { value: 0 }, tint: { value: new THREE.Color(ROCK_COLOURS[id]) } },
+    transparent: true, depthWrite: false,
+    vertexShader: LOG_VERT_PARS + `
+      attribute vec3 across, motion; attribute float size; uniform float days, scale, base; varying float vSize;
+      void main() {
+        // Kepler's equation: from the date to the place on the ellipse.
+        float e = motion.x, M = mod(motion.y + motion.z * days + PI, PI2) - PI;
+        float E = M + e * sign(M) * 0.85;
+        for (int i = 0; i < 7; i++) E -= (E - e * sin(E) - M) / (1.0 - e * cos(E));
+        vec4 mvPosition = modelViewMatrix * vec4(position * (cos(E) - e) + across * sin(E), 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        gl_PointSize = (base + 3.5 * size * size) * scale;
+        vSize = size;
+        #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader: LOG_FRAG_PARS + `
+      uniform vec3 tint; uniform float opacity; varying float vSize;
+      void main() {
+        #include <logdepthbuf_fragment>
+        float edge = smoothstep(1.0, 0.5, length(gl_PointCoord - 0.5) * 2.0);
+        gl_FragColor = vec4(tint, edge * opacity * (0.62 + 0.38 * vSize));
+        #include <colorspace_fragment>
+      }`,
+  }));
+  points.frustumCulled = false;
+  return points;
 }
 
 function addOrbit(world, color) {

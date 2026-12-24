@@ -2,6 +2,25 @@
 
 Versions V3.0 to V3.8 are described in the requirements document in `ChatGPT/`.
 
+## 4.2.0 - 24 December 2026
+
+Parent: 4.1.0.
+
+**Added**
+- 14,919 real asteroids and Kuiper Belt objects from JPL, moving along their own orbits. Tap any dot to
+  see its name, size and distance.
+- "Asteroids" and "Kuiper Belt" views, with 13 well-known objects listed by name.
+- The app hides asteroids, and says so, at dates where their positions cannot be trusted.
+
+**Not included:** the Oort Cloud. Nobody has observed it directly, so there are no real objects to show.
+
+**Tests**
+- 12 asteroids against JPL Horizons: within 0.2 degrees for a year either side of the download date, and
+  1.5 degrees over 10 years for the main belt. Near-Earth asteroids can go badly wrong after a close pass
+  (Apophis, 2029), which is why they are hidden sooner.
+- Tapping, date limits and both views checked at phone size; views also at desktop size. Pass.
+- Not tested: a real iPhone.
+
 ## 4.1.0 - 24 December 2026
 
 Parent: 4.0.0.

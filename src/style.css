@@ -29,13 +29,15 @@ header p { color: var(--quiet); font-size: 12px; margin-top: 3px; }
 #options label { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
 #options input { width: 18px; height: 18px; accent-color: var(--sun); }
 
-#notice { position: fixed; top: calc(env(safe-area-inset-top) + 66px); left: 16px; max-width: 320px; color: #ffb59a; font-size: 13px; }
+#notes { position: fixed; top: calc(env(safe-area-inset-top) + 66px); left: 16px; max-width: 320px; font-size: 13px; z-index: 1; pointer-events: none; }
+#notice { color: #ffb59a; }
+#hint { color: #ffe0a3; }
 
 #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 #labels div { position: absolute; left: 0; top: 0; will-change: transform; color: var(--tint); }
 #labels i { position: absolute; width: 14px; height: 14px; left: -7px; top: -7px; border: 1.5px solid; border-radius: 50%; }
 #labels .sun i { display: none; }
-#labels span { position: absolute; transform: translateX(-50%); white-space: nowrap; font: italic 15px/1 var(--chart); text-shadow: 0 0 5px var(--sky), 0 0 2px var(--sky); }
+#labels span { position: absolute; transform: translateX(-50%); white-space: nowrap; font: italic 15px/1 var(--chart); text-shadow: 0 0 2px var(--sky), 0 0 3px var(--sky), 0 0 6px var(--sky), 0 0 9px var(--sky); }
 #labels .chosen span { color: #fff; }
 
 footer { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 8px; pointer-events: none;

@@ -1,12 +1,14 @@
 {
   "name": "cosmos-atlas",
   "private": true,
-  "version": "4.1.0",
+  "version": "4.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "fetch-assets": "node tools/fetch-assets.mjs",
+    "fetch-asteroids": "node tools/fetch-asteroids.mjs",
+    "check-asteroids": "node tools/check-asteroids.mjs",
     "check-positions": "node tools/check-positions.mjs",
     "phone": "vite build && vite preview --host --port 4180 --strictPort"
   },

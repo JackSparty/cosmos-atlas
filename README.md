@@ -8,6 +8,8 @@ It is not a physics simulator: there are no collisions or gravity experiments.
 **To open it on an iPhone:** double-click `Start for iPhone.cmd`, then type the Network address it shows into Safari.
 The iPhone must be on the same Wi-Fi. Only the finished app is shared, not this folder. Use it on home Wi-Fi only.
 
+**To refresh the asteroids from JPL:** double-click `Update asteroids.cmd`. Once a month is plenty.
+
 ## What is where
 
 | Path | Purpose |
@@ -21,6 +23,8 @@ The iPhone must be on the same Wi-Fi. Only the finished app is shared, not this 
 | `tools/fetch-assets.mjs` | Downloads maps and stars once into `public/` |
 | `tools/check-positions.mjs` | Compares our positions with JPL Horizons |
 | `tools/fit-moons.mjs` | Fits the moon orbits to JPL Horizons and tests them |
+| `src/asteroids.js` | Asteroid orbits, descriptions and how far to trust them |
+| `tools/fetch-asteroids.mjs`, `tools/check-asteroids.mjs` | Download asteroid orbits from JPL, and test them |
 | `ChatGPT/` | The earlier versions, up to V3.8. Reference only; do not edit |
 
 ## Rules that carry over from the requirements
@@ -33,5 +37,5 @@ The iPhone must be on the same Wi-Fi. Only the finished app is shared, not this 
 ## Next
 
 1. iPhone testing over Wi-Fi, and speed on the phone
-2. Real asteroids from JPL
+2. Close approaches to Earth, such as Apophis in April 2029
 3. More Gaia stars, with their distances and motions

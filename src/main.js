@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { BODIES, byId } from './bodies.js';
-import { AU_KM, DAY_MS, MIN_MS, MAX_MS, rotationHours } from './ephemeris.js';
+import { BODIES, byId, moonsOf } from './bodies.js';
+import { AU_KM, DAY_MS, MIN_MS, MAX_MS, rotationHours, moonPeriodDays, moonDistance } from './ephemeris.js';
 import { createScene, KM_PER_UNIT } from './scene.js';
 import { createCameraRig } from './camera.js';
 
@@ -72,6 +72,7 @@ const rig = createCameraRig(space.camera, view, { onTap: tap });
 function moveFocus(item, options) {
   const from = focus.position.clone().sub(item.position);
   focus = item;
+  space.setSystem(item.body.parent ?? item.body.id);
   rig.flyTo({ from, min: item.radius * 1.12, ...options });
 }
 function visit(id) {
@@ -84,7 +85,22 @@ function visit(id) {
     options.yaw = Math.atan2(-item.position.x, -item.position.z) + 0.6;
     options.pitch = 0.22;
   }
+  if (item.body.patchy) {
+    // Arrive between the photographed side and the sunlit side, so there is something to see.
+    const [lon, lat] = item.body.patchy.map(THREE.MathUtils.degToRad);
+    const side = new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon)).applyQuaternion(item.spin.quaternion);
+    side.addScaledVector(item.position.clone().normalize(), -0.7).normalize();
+    options.yaw = Math.atan2(side.x, side.z);
+    options.pitch = Math.asin(side.y);
+  }
   moveFocus(item, options);
+  showCard();
+}
+// Step back far enough to see a planet with all of its moons.
+function family(id) {
+  const reach = Math.max(...moonsOf(id).map((m) => moonDistance(m.id))) / KM_PER_UNIT;
+  place = id;
+  moveFocus(space.find[id], { to: rig.fitDistance(reach * 1.1, 0.95), pitch: 0.6 });
   showCard();
 }
 function overview(key) {
@@ -101,7 +117,7 @@ function addPlace(key, label, go) {
   $('places').append(button);
 }
 for (const [key, [label]] of Object.entries(OVERVIEWS)) addPlace(key, label, () => overview(key));
-for (const body of BODIES) addPlace(body.id, body.name, () => visit(body.id));
+for (const body of BODIES) if (!body.parent || body.id === 'moon') addPlace(body.id, body.name, () => visit(body.id));
 
 // ---- Details --------------------------------------------------------------
 const number = (n, digits = 3) => n.toLocaleString('en', { maximumSignificantDigits: digits });
@@ -116,7 +132,7 @@ const gap = (a, b) => Math.hypot(a.km[0] - b.km[0], a.km[1] - b.km[1], a.km[2] -
 
 function showCard() {
   for (const b of $('places').children) {
-    const current = b.dataset.key === place;
+    const current = b.dataset.key === place || (place !== 'moon' && b.dataset.key === byId[place]?.parent);
     b.setAttribute('aria-current', current);
     if (current) $('places').scrollTo({ left: b.offsetLeft - $('places').offsetLeft - $('places').clientWidth / 2 + b.offsetWidth / 2, behavior: 'smooth' });
   }
@@ -127,18 +143,36 @@ function showCard() {
     $('name').textContent = body.name;
     $('about').textContent = body.about;
     showFacts();
+    showFamily(body);
   }
   frame();
+}
+function showFamily(body) {
+  const planet = body.parent ?? body.id, moons = moonsOf(planet);
+  $('system').hidden = !moons.length;
+  if (!moons.length) return;
+  const entries = moons.map((m) => [m.name, () => visit(m.id), m.id === place]);
+  entries.unshift(body.parent ? [byId[planet].name, () => visit(planet)] : [moons.length > 1 ? 'See all moons' : 'See its moon', () => family(planet)]);
+  $('system').replaceChildren(...entries.map(([label, go, current]) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.onclick = go;
+    if (current) button.setAttribute('aria-current', 'true');
+    return button;
+  }));
 }
 function showFacts() {
   const body = byId[place];
   if (!body || $('card').hidden) return;
   const item = space.find[place], { sun, earth } = space.find;
-  const facts = [['Width', kilometres(body.radius * 2)]];
-  if (body.id !== 'sun') facts.push(['From the Sun', kilometres(gap(item, sun))]);
+  const facts = [[body.size ? 'Size' : 'Width', body.size ?? kilometres(body.radius * 2)]];
+  if (body.parent && body.parent !== 'earth') facts.push(['From ' + byId[body.parent].name, kilometres(gap(item, space.find[body.parent]))]);
+  if (body.id !== 'sun' && !body.parent) facts.push(['From the Sun', kilometres(gap(item, sun))]);
   if (body.id !== 'earth') facts.push(['From Earth', kilometres(gap(item, earth))]);
   if (body.id !== 'earth') facts.push(['Its light reaches us in', duration(gap(item, earth) / 299792.458)]);
-  facts.push(['Turns once in', spinText(rotationHours(body.id))]);
+  if (body.parent) facts.push(['Circles ' + byId[body.parent].name + ' in', spinText(moonPeriodDays(body.id) * 24)]);
+  else facts.push(['Turns once in', spinText(rotationHours(body.id))]);
   if (body.year) facts.push(['Circles the Sun in', body.year < 1000 ? number(body.year) + ' days' : number(body.year / 365.25) + ' years']);
   $('facts').replaceChildren(...facts.map(([term, value]) => {
     const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
@@ -157,7 +191,7 @@ $('names').onchange = (e) => { $('labels').hidden = !e.target.checked; };
 view.addEventListener('pointerdown', () => { $('options').open = false; $('date').blur(); });
 
 // ---- Markers and tapping --------------------------------------------------
-const PRIORITY = ['sun', 'jupiter', 'saturn', 'earth', 'mars', 'venus', 'mercury', 'uranus', 'neptune', 'pluto', 'moon'];
+const PRIORITY = ['sun', 'jupiter', 'saturn', 'earth', 'mars', 'venus', 'mercury', 'uranus', 'neptune', 'pluto', 'moon', ...BODIES.filter((b) => b.parent && b.id !== 'moon').map((b) => b.id)];
 const markers = PRIORITY.map((id) => {
   const element = document.createElement('div'), ring = document.createElement('i'), text = document.createElement('span');
   element.className = id;
@@ -188,7 +222,7 @@ function placeMarkers() {
   for (const m of ordered) {
     // Hidden behind a nearer globe, or sitting on top of a more important marker.
     if (m.visible) m.visible = !markers.some((o) => o !== m && o.visible && o.depth > 0 && o.depth < m.depth && o.size > 6 && Math.hypot(o.x - m.x, o.y - m.y) < o.size);
-    if (m.visible) m.visible = !shown.some((o) => Math.hypot(o.x - m.x, o.y - m.y) < 9 + Math.max(0, o.size - 6));
+    if (m.visible) m.visible = !shown.some((o) => Math.hypot(o.x - m.x, o.y - m.y) < 14 + Math.max(0, o.size - 6));
     m.element.hidden = !m.visible;
     if (!m.visible) continue;
     shown.push(m);
@@ -243,9 +277,10 @@ function loop(now) {
   shift += (shiftGoal - shift) * (1 - Math.exp(-dt * 6));
   space.camera.setViewOffset(screen.w, screen.h, 0, shift, screen.w, screen.h);
   rig.update(now, dt);
-  // Close to a world, other orbits step back. The Moon's path only makes sense near the Earth.
-  space.dimOrbits(focus.body.id, THREE.MathUtils.clamp(rig.distance / focus.radius / 400, 0.22, 1));
-  space.showMoonOrbit(focus.body.id === 'earth' || focus.body.id === 'moon' ? THREE.MathUtils.clamp(2 - rig.distance / 4000, 0, 1) : 0);
+  // Close to a world, other orbits step back. Moon paths show only near their own planet.
+  const planet = space.find[focus.body.parent ?? focus.body.id], moons = moonsOf(planet.body.id);
+  const reach = moons.length ? Math.max(...moons.map((m) => moonDistance(m.id))) / KM_PER_UNIT : 1;
+  space.fadeOrbits(focus.body.id, THREE.MathUtils.clamp(rig.distance / planet.radius / 400, 0.16, 1), moons.length ? THREE.MathUtils.clamp(2 - rig.distance / (reach * 10), 0, 1) : 0);
   space.render(now / 1000);
   placeMarkers();
   if (now - told > 250) { told = now; showDate(); showFacts(); }
@@ -256,4 +291,4 @@ space.setTime(time.ms);
 showTime();
 overview('inner');
 requestAnimationFrame(loop);
-if (import.meta.env.DEV) window.atlas = { space, rig, time, visit, overview, markers };
+if (import.meta.env.DEV) window.atlas = { space, rig, time, visit, family, overview, markers };

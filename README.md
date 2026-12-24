@@ -14,11 +14,13 @@ The iPhone must be on the same Wi-Fi. Only the finished app is shared, not this 
 |---|---|
 | `src/ephemeris.js` | Works out where every body is, and which way it faces, at any moment |
 | `src/bodies.js` | Facts and descriptions |
+| `src/moon-orbits.json` | Moon orbits, made by `tools/fit-moons.mjs` |
 | `src/scene.js` | The 3D scene: globes, light, orbits, stars |
 | `src/camera.js` | Turning, zooming, flying to a world |
 | `src/main.js`, `src/style.css`, `index.html` | Screen, time controls, labels |
 | `tools/fetch-assets.mjs` | Downloads maps and stars once into `public/` |
 | `tools/check-positions.mjs` | Compares our positions with JPL Horizons |
+| `tools/fit-moons.mjs` | Fits the moon orbits to JPL Horizons and tests them |
 | `ChatGPT/` | The earlier versions, up to V3.8. Reference only; do not edit |
 
 ## Rules that carry over from the requirements
@@ -31,5 +33,5 @@ The iPhone must be on the same Wi-Fi. Only the finished app is shared, not this 
 ## Next
 
 1. iPhone testing over Wi-Fi, and speed on the phone
-2. The other major moons, then real asteroids from JPL
+2. Real asteroids from JPL
 3. More Gaia stars, with their distances and motions

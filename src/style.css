@@ -66,9 +66,13 @@ footer > * { pointer-events: auto; }
 #facts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px 16px; }
 #facts dt { color: var(--quiet); font-size: 12px; }
 #facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+#system { display: flex; flex-wrap: wrap; margin: 8px -8px -6px; border-top: 1px solid var(--line); padding-top: 4px; }
+#system button { min-height: 44px; padding: 0 9px; background: none; border: 0; color: var(--sun); font: inherit; cursor: pointer; white-space: nowrap; }
+#system button[aria-current="true"] { color: var(--ink); }
 #close { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; background: none; border: 0; color: var(--quiet); font-size: 24px; cursor: pointer; }
 
 @media (max-width: 759px) {
+  #system { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
   #card { left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 164px); }
 }
 @media (min-width: 760px) {

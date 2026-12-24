@@ -4,9 +4,12 @@
 //   https://ssd.jpl.nasa.gov/planets/approx_pos.html
 //   Table 1 is used for 1800-2050, Table 2a/2b for 3000 BC-3000 AD.
 // Moon: main periodic terms of the lunar theory (Meeus, Astronomical Algorithms, ch. 47).
+// Other moons: JPL mean elements, fitted to JPL Horizons by tools/fit-moons.mjs.
 // Axes and spin: IAU Working Group on Cartographic Coordinates and Rotational Elements.
 //
 // Positions are kilometres in the J2000 ecliptic frame: x to the equinox, z to ecliptic north.
+
+import MOON_ORBITS from './moon-orbits.json' with { type: 'json' };
 
 export const AU_KM = 149597870.7;
 export const DAY_MS = 86400000;
@@ -94,6 +97,24 @@ export function pointOnOrbit(orbit, E, out = [0, 0, 0]) {
   return out;
 }
 
+// A moon's orbit around its planet, in the same form as planetOrbit. Angles are measured from
+// the plane whose pole is given; `days` counts from J2000. See tools/fit-moons.mjs.
+export function moonOrbitFrom(m, days) {
+  const w = (m.w + m.wRate * days) * RAD, O = (m.node + m.nodeRate * days) * RAD, i = m.i * RAD;
+  const [cw, sw, cO, sO, ci, si] = [Math.cos(w), Math.sin(w), Math.cos(O), Math.sin(O), Math.cos(i), Math.sin(i)];
+  const ra = m.pole[0] * RAD, dec = m.pole[1] * RAD;
+  const z = [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)];
+  const x = [-Math.sin(ra), Math.cos(ra), 0];
+  const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+  const turn = (p, q, r) => equatorialToEcliptic([0, 1, 2].map((k) => p * x[k] + q * y[k] + r * z[k]));
+  return {
+    a: m.a, e: m.e,
+    E: solveKepler(wrap180(m.M + m.rate * days + (m.accel ?? 0) * days * days) * RAD, m.e),
+    P: turn(cw * cO - sw * sO * ci, cw * sO + sw * cO * ci, sw * si),
+    Q: turn(-sw * cO - cw * sO * ci, -sw * sO + cw * cO * ci, cw * si),
+  };
+}
+
 // The Moon relative to the Earth's centre.
 export function moonFromEarth(ms) {
   const T = daysSinceJ2000(ms) / 36525;
@@ -116,6 +137,21 @@ export function moonFromEarth(ms) {
   // The series uses the equinox of date; remove precession to reach J2000.
   const l = (lon - 1.396971 * T) * RAD, b = lat * RAD;
   return [r * cos(b) * cos(l), r * cos(b) * sin(l), r * sin(b)];
+}
+
+export const moonOrbit = (id, ms) => moonOrbitFrom(MOON_ORBITS[id], daysSinceJ2000(ms));
+export const moonPeriodDays = (id) => {
+  if (id === 'moon') return 27.3217;
+  const m = MOON_ORBITS[id];
+  return 360 / (m.rate + m.wRate + m.nodeRate * Math.cos(m.i * RAD));
+};
+export const moonDistance = (id) => (id === 'moon' ? 384400 : MOON_ORBITS[id].a);
+
+// These moons keep one face towards their planet. Longitude 0 faces it.
+export function lockedAxes(orbit, fromPlanet) {
+  const { P, Q } = orbit, r = Math.hypot(...fromPlanet);
+  const pole = [P[1] * Q[2] - P[2] * Q[1], P[2] * Q[0] - P[0] * Q[2], P[0] * Q[1] - P[1] * Q[0]];
+  return { pole, meridian: fromPlanet.map((v) => -v / r) };
 }
 
 export function heliocentric(id, ms) {

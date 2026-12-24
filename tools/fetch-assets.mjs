@@ -13,6 +13,14 @@ const MAPS = {
 const sources = Object.entries(MAPS).map(([file, name]) => [file, 'https://www.solarsystemscope.com/textures/download/' + name]);
 sources.push(['pluto.jpg', 'https://images-assets.nasa.gov/image/PIA11707/PIA11707~large.jpg']);
 
+const MOON_MAPS = {
+  phobos: 'mar1kuu2', deimos: 'mar2kuu2', io: 'jup1vss2', europa: 'jup2vss2', ganymede: 'jup3vss2', callisto: 'jup4vss2',
+  enceladus: 'sat2vss2', rhea: 'sat5vss2', iapetus: 'sat8vss2', miranda: 'ura5vuu2', ariel: 'ura1vuu2', umbriel: 'ura2vuu2',
+  titania: 'ura3vuu2', oberon: 'ura4vuu2', triton: 'nep1vuu2',
+};
+for (const [id, name] of Object.entries(MOON_MAPS)) sources.push([id + '.jpg', `https://maps.jpl.nasa.gov/tmaps/pix/${name}.jpg`]);
+sources.push(['titan.jpg', 'https://images-assets.nasa.gov/image/PIA19658/PIA19658~large.jpg']);
+
 for (const [file, url] of sources) {
   const target = new URL('textures/' + file, root);
   if (await exists(target)) { console.log('kept   ' + file); continue; }

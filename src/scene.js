@@ -3,7 +3,7 @@
 // that keeps numbers small near the camera and prevents shaking at large distances.
 import * as THREE from 'three';
 import { BODIES } from './bodies.js';
-import { heliocentric, planetOrbit, pointOnOrbit, moonFromEarth, bodyAxes, skyDirection, DAY_MS } from './ephemeris.js';
+import { heliocentric, planetOrbit, pointOnOrbit, moonFromEarth, moonOrbit, lockedAxes, bodyAxes, skyDirection, DAY_MS } from './ephemeris.js';
 
 export const KM_PER_UNIT = 1000;
 const toScene = ([x, y, z], out = new THREE.Vector3()) => out.set(x, z, -y);
@@ -18,7 +18,7 @@ export function createScene(canvas, onMapFailed) {
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.setClearColor(0x04060a);
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 1e8);
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.0005, 1e8);
   const world = new THREE.Group();
   scene.add(world);
 
@@ -41,16 +41,19 @@ export function createScene(canvas, onMapFailed) {
     const group = new THREE.Group();   // position
     const spin = new THREE.Group();    // axis and rotation
     const item = { body, radius, group, spin, km: [0, 0, 0], position: group.position, uniforms: null };
-    const map = loadMap(body.map, body.name);
+    // Moon maps load only when their planet is visited; see wakeMoons.
+    const map = body.parent && body.id !== 'moon' ? null : loadMap(body.map, body.name);
     let material;
     if (body.id === 'sun') {
       material = sunMaterial(map);
       item.uniforms = material.uniforms;
     } else {
-      material = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0 });
+      material = new THREE.MeshStandardMaterial({ map, color: map ? '#ffffff' : body.color, roughness: 1, metalness: 0 });
+      item.material = material;
     }
     const mesh = new THREE.Mesh(sphere, material);
-    mesh.scale.set(radius, radius * (1 - (body.flattening ?? 0)), radius);
+    if (body.shape) mesh.scale.fromArray(body.shape).divideScalar(KM_PER_UNIT);
+    else mesh.scale.set(radius, radius * (1 - (body.flattening ?? 0)), radius);
     mesh.rotation.y = THREE.MathUtils.degToRad(body.mapCentre ?? 0);
     spin.add(mesh);
     group.add(spin);
@@ -68,14 +71,42 @@ export function createScene(canvas, onMapFailed) {
   let stars = null;
   const scratch = [0, 0, 0], basis = new THREE.Matrix4();
   const vx = new THREE.Vector3(), vy = new THREE.Vector3(), vz = new THREE.Vector3();
-  let orbitsAt = NaN;
+  let orbitsAt = NaN, system = 'sun', orbitsOn = true;
+
+  const wake = new Set();
+  function wakeMoons(planetId) {
+    if (wake.has(planetId)) return;
+    wake.add(planetId);
+    for (const { body, material } of items) {
+      if (body.parent !== planetId || body.id === 'moon') continue;
+      if (body.patchy) greyWhereUnseen(material);
+      const map = loader.load('/textures/' + body.map, () => {
+        material.map = map;
+        material.color.set(body.tint ?? '#ffffff');
+        material.needsUpdate = true;
+      }, undefined, () => onMapFailed(body.name));
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.anisotropy = 4;
+      if (body.mapFrame) {
+        // This picture has a printed border; use only the map inside it.
+        const [l, t, r, b, w, h] = body.mapFrame;
+        map.repeat.set((r - l) / w, (b - t) / h);
+        map.offset.set(l / w, 1 - b / h);
+      }
+    }
+  }
 
   function setTime(ms) {
     for (const it of items) {
       const id = it.body.id;
-      it.km = heliocentric(id, ms);
+      const distant = it.body.parent && id !== 'moon'; // every moon except our own
+      if (distant) {
+        it.path = moonOrbit(id, ms);
+        it.fromPlanet = pointOnOrbit(it.path, it.path.E);
+        it.km = find[it.body.parent].km.map((v, k) => v + it.fromPlanet[k]);
+      } else it.km = heliocentric(id, ms);
       toScene(it.km, it.group.position).divideScalar(KM_PER_UNIT);
-      const { pole, meridian } = bodyAxes(id, ms);
+      const { pole, meridian } = distant ? lockedAxes(it.path, it.fromPlanet) : bodyAxes(id, ms);
       toScene(meridian, vx); toScene(pole, vy); vz.crossVectors(vx, vy);
       it.spin.quaternion.setFromRotationMatrix(basis.makeBasis(vx, vy, vz));
       if (it.orbit) it.orbit.position.copy(it.group.position);
@@ -83,13 +114,16 @@ export function createScene(canvas, onMapFailed) {
     // Orbit curves barely change, so redraw them only after a minute of map time.
     if (Math.abs(ms - orbitsAt) < 60000) return;
     orbitsAt = ms;
-    for (const it of items) if (it.orbit) (it.body.id === 'moon' ? traceMoon : tracePlanet)(it, ms);
+    for (const it of items) {
+      if (!it.orbit || (it.body.parent && it.body.parent !== system)) continue;
+      if (it.body.id === 'moon') traceMoon(it, ms);
+      else traceEllipse(it, it.path ?? planetOrbit(it.body.id, ms));
+    }
   }
 
   // Points crowd together near the planet at both ends, so the line meets it exactly.
   const spread = (s) => (s < 0.5 ? 4 * s ** 3 : 1 - 4 * (1 - s) ** 3);
-  function tracePlanet(it, ms) {
-    const orbit = planetOrbit(it.body.id, ms);
+  function traceEllipse(it, orbit) {
     const here = pointOnOrbit(orbit, orbit.E);
     writeOrbit(it.orbit, (s) => {
       pointOnOrbit(orbit, orbit.E - 2 * Math.PI * spread(s), scratch);
@@ -147,9 +181,17 @@ export function createScene(canvas, onMapFailed) {
   return {
     renderer, camera, world, items, find, setTime, render, resize, loadStars,
     setSoftLight: (on) => { fill.intensity = on ? 0.5 : 0.012; },
-    setOrbits: (on) => { for (const it of items) if (it.orbit) it.orbit.visible = on; },
-    dimOrbits: (focusId, opacity) => { for (const it of items) if (it.orbit) it.orbit.material.opacity = it.body.id === focusId ? 1 : opacity; },
-    showMoonOrbit: (opacity) => { find.moon.orbit.material.opacity = opacity; },
+    setOrbits: (on) => { orbitsOn = on; },
+    // The planet whose moons matter now: load their maps and draw their paths.
+    setSystem: (id) => { system = id; orbitsAt = NaN; wakeMoons(id); },
+    fadeOrbits(focusId, planets, moons) {
+      for (const { body, orbit } of items) {
+        if (!orbit) continue;
+        const opacity = body.parent ? (body.parent === system ? moons : 0) : body.id === focusId ? 1 : planets;
+        orbit.material.opacity = opacity;
+        orbit.visible = orbitsOn && opacity > 0.01;
+      }
+    },
   };
 }
 
@@ -192,6 +234,16 @@ function sunMaterial(map) {
         ${FRAG_END}
       }`,
   });
+}
+
+// Black areas in these maps were never photographed; show them as plain grey instead.
+function greyWhereUnseen(material) {
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      '#include <map_fragment>\n diffuseColor.rgb = mix(vec3(0.13), diffuseColor.rgb, smoothstep(0.004, 0.03, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))));',
+    );
+  };
 }
 
 function dressEarth(item, material, loadMap, sphere) {

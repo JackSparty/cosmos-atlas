@@ -2,6 +2,21 @@
 
 Versions V3.0 to V3.8 are described in the requirements document in `ChatGPT/`.
 
+## 4.1.0 - 24 December 2026
+
+Parent: 4.0.0.
+
+**Added**
+- The 16 moons V3.8 had and 4.0.0 left out, now at their real sizes, distances and positions.
+- Each planet's details list its moons, with "See all moons" to view them together.
+- A launcher for opening the app on an iPhone over home Wi-Fi.
+
+**Tests**
+- Moon positions against JPL Horizons on 10 dates from 1953 to 2048 kept apart from the fit: within
+  0.7 degrees, except Miranda at 3.4.
+- Checked by eye at desktop and phone size in the Claude desktop app's browser.
+- Not tested: a real iPhone.
+
 ## 4.0.0 - 24 December 2026
 
 A new build based on the requirements and lessons of V3.8, not on its code.

@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#050711">
+<title>Cosmos Atlas V3.6 — Solar System Explorer</title>
+<style>
+:root{color-scheme:dark;--bg:#050711;--panel:rgba(13,19,38,.88);--line:rgba(160,184,255,.2);--muted:#aebbd8;--accent:#9bc8ff}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#f4f6ff;touch-action:none}
+#scene{position:fixed;inset:0}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.top{position:fixed;top:env(safe-area-inset-top,12px);left:0;right:0;padding:16px 18px 0;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:2}
+.brand{pointer-events:auto}.eyebrow{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#8da6d9}
+h1{font-size:20px;line-height:1.1;margin:5px 0 0;font-weight:650;letter-spacing:-.03em}
+.pill{border:1px solid var(--line);background:rgba(10,16,32,.72);border-radius:999px;padding:8px 11px;font-size:11px;color:#c9d8ff;backdrop-filter:blur(12px)}
+.hint{position:fixed;top:82px;left:50%;transform:translateX(-50%);font-size:11px;color:var(--muted);background:#080e20b8;border:1px solid var(--line);border-radius:999px;padding:7px 11px;white-space:nowrap;backdrop-filter:blur(12px);pointer-events:none;z-index:2}
+#infoPanel{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);max-width:560px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 15px;backdrop-filter:blur(18px);box-shadow:0 12px 40px #0008;z-index:3;display:none;pointer-events:auto}
+#infoPanel.visible{display:block}
+.infohead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+#kind{font-size:10px;color:var(--accent);letter-spacing:.13em;text-transform:uppercase}
+#name{font-size:18px;font-weight:650;margin-top:3px}
+#desc{font-size:12px;line-height:1.5;color:#c0cbe4;margin-top:7px}
+.credit{font-size:9px;line-height:1.35;color:#8292b4;margin-top:8px}
+#infoActions{display:flex;gap:8px;align-items:center}
+button{font:inherit;color:#eaf0ff;background:rgba(16,24,47,.94);border:1px solid var(--line);border-radius:999px;padding:9px 13px;font-size:12px;white-space:nowrap}
+button:active{background:#d8e8ff;color:#08101f}
+#loading{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:#c4d2f2;font-size:13px;background:var(--bg);z-index:10;transition:opacity .45s}
+#loading .sub{display:block;color:#8999bd;font-size:11px;margin-top:9px;max-width:290px;line-height:1.5}
+@media(min-width:700px){#infoPanel{left:24px;right:auto;bottom:24px}.top{padding-left:24px;padding-right:24px}.hint{top:24px}}
+
+#textureStatus{position:fixed;right:14px;top:calc(env(safe-area-inset-top,12px) + 62px);z-index:2;
+  max-width:46vw;padding:6px 9px;border:1px solid var(--line);border-radius:999px;
+  background:rgba(10,16,32,.76);backdrop-filter:blur(12px);font-size:9px;color:#aebbd8;
+  text-align:right;pointer-events:none}
+@media(min-width:700px){#textureStatus{right:24px;top:66px}}
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<div id="loading"><div>Preparing the Solar System…<span class="sub">Loading the 3D engine and planetary scene.</span></div></div>
+<header class="top">
+ <div class="brand"><div class="eyebrow">A navigable universe</div><h1>Cosmos Atlas</h1></div>
+ <div class="pill">SOLAR SYSTEM · V3.6</div>
+</header>
+<div class="hint">Drag to rotate · Pinch to zoom · Tap a world for details</div>
+<div id="textureStatus">Preparing real surface maps…</div>
+<section id="infoPanel" aria-live="polite">
+ <div class="infohead">
+  <div><div id="kind"></div><div id="name"></div></div>
+  <div id="infoActions"><button id="overviewButton" type="button">Solar System</button><button id="closeInfo" type="button" aria-label="Close details">✕</button></div>
+ </div>
+ <div id="desc"></div>
+  <div class="credit">Planet surface maps: Solar System Scope, CC BY 4.0. NASA/JPL imagery is used for selected moons and Pluto.</div>
+</section>
+
+<script>
+(function(){
+ const loading=document.getElementById('loading');
+ const showError=(message)=>{
+   loading.style.opacity='1';loading.style.display='grid';
+   loading.innerHTML='<div>Cosmos Atlas could not start.<span class="sub">'+String(message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'<br><br>Check your internet connection and reopen the HTML. If the problem continues, share a screenshot of this message.</span></div>';
+ };
+ window.addEventListener('error',e=>{if(e.message)showError('JavaScript error: '+e.message);});
+ window.addEventListener('unhandledrejection',e=>showError('Loading error: '+(e.reason?.message||e.reason||'Unknown error')));
+ window.setTimeout(()=>{if(loading.isConnected && loading.style.display!=='none' && loading.style.opacity!=='0'){const sub=loading.querySelector('.sub');if(sub && sub.textContent==='Loading the 3D engine and planetary scene.')sub.textContent='Still loading. The 3D library is downloaded from the internet; a slow or blocked connection may prevent startup.';}},12000);
+})();
+</script>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}
+</script>
+<script type="module">
+const loading=document.querySelector('#loading');
+const setLoadingError=(message)=>{
+ loading.style.opacity='1';loading.style.display='grid';
+ loading.innerHTML='<div>Cosmos Atlas could not start.<span class="sub"></span></div>';
+ loading.querySelector('.sub').textContent=message;
+};
+let THREE,OrbitControls;
+try{
+ THREE=await import('three');
+ ({OrbitControls}=await import('three/addons/controls/OrbitControls.js'));
+}catch(error){
+ setLoadingError('Could not load Three.js or OrbitControls. Check the internet connection or CDN access, then reload. Details: '+(error?.message||error));
+ throw error;
+}
+
+try{
+const root=document.querySelector('#scene');
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x050711);
+scene.fog=new THREE.FogExp2(0x050711,0.000085);
+const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,10000);
+camera.position.set(0,1050,2550);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.setSize(innerWidth,innerHeight);
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.22;
+root.appendChild(renderer.domElement);
+
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;controls.dampingFactor=.09;
+controls.minDistance=.0005;controls.maxDistance=7000;
+controls.rotateSpeed=.42;controls.zoomSpeed=.8;
+controls.target.set(0,0,0);
+controls.addEventListener('start',()=>{cameraGoal=null;targetGoal=null;});
+
+scene.add(new THREE.AmbientLight(0x9aabd0,.42));
+// More reach and energy keeps distant planets readable while preserving shading.
+const sunLight=new THREE.PointLight(0xffe1a3,3600,6500,1.05);scene.add(sunLight);
+
+// Background stars.
+const starGeo=new THREE.BufferGeometry(),starPos=[];
+for(let i=0;i<2200;i++){
+ const r=1250*Math.cbrt(Math.random()),a=Math.random()*Math.PI*2,b=Math.acos(2*Math.random()-1);
+ starPos.push(r*Math.sin(b)*Math.cos(a),r*Math.cos(b),r*Math.sin(b)*Math.sin(a));
+}
+starGeo.setAttribute('position',new THREE.Float32BufferAttribute(starPos,3));
+scene.add(new THREE.Points(starGeo,new THREE.PointsMaterial({color:0xc8d8ff,size:1.0,sizeAttenuation:true,transparent:true,opacity:.75})));
+
+// Real map textures: Solar System Scope maps are based on NASA mission data
+// and distributed under CC BY 4.0. NASA/JPL/USGS map products are used for moons and Pluto.
+const textureLoader=new THREE.TextureLoader();
+textureLoader.setCrossOrigin('anonymous');
+const textureStatus=document.querySelector('#textureStatus');
+let texturePending=0,textureLoaded=0,textureFailed=0;
+const textureFailedNames=[];
+function updateTextureStatus(){
+ const finished=textureLoaded+textureFailed;
+ if(texturePending===0){textureStatus.textContent='Surface maps: preparing…';return;}
+ if(finished<texturePending){textureStatus.textContent=`Surface maps: ${textureLoaded} loaded · ${texturePending-finished} loading · ${textureFailed} failed`;}
+ else if(textureFailed===0){textureStatus.textContent=`Real surface maps loaded · ${textureLoaded}`;}
+ else {textureStatus.textContent=`Maps: ${textureLoaded} loaded · ${textureFailed} failed (${textureFailedNames.join(', ')})`;}
+}
+function textureUrlCandidates(url){
+ const candidates=[url];
+ // Prefer the currently published Solar System Scope texture host. Keep older
+ // endpoint aliases as retry options for networks that cache the earlier host.
+ if(url.includes('ssi.solarsystemscope.com')){
+  candidates.unshift(url.replace('ssi.solarsystemscope.com','cloud.solarsystemscope.com'));
+  candidates.push(url.replace('ssi.solarsystemscope.com','www.solarsystemscope.com'));
+  candidates.push(url.replace('ssi.solarsystemscope.com','play.solarsystemscope.com'));
+ }
+ return [...new Set(candidates)];
+}
+function textureRequestUrl(url){
+ // When launched through the companion localhost server, relay image bytes
+ // from official hosts so browsers can use them as WebGL textures despite
+ // those hosts not publishing permissive CORS headers.
+ if(location.protocol==='http:' && ['127.0.0.1','localhost'].includes(location.hostname)){
+  return '/texture?url='+encodeURIComponent(url);
+ }
+ return url;
+}
+function loadTrackedTexture(url,onLoad,onProgress,onError,label='texture'){
+ texturePending++;updateTextureStatus();
+ const candidates=textureUrlCandidates(url);
+ const attempt=(index,lastError)=>{
+  textureLoader.load(textureRequestUrl(candidates[index]),tex=>{
+   textureLoaded++;updateTextureStatus();onLoad?.(tex);
+  },onProgress,error=>{
+   if(index+1<candidates.length){attempt(index+1,error);return;}
+   textureFailed++;textureFailedNames.push(label);updateTextureStatus();onError?.(lastError||error);
+  });
+ };
+ attempt(0,null);
+}
+const surfaceMaps={
+ Mercury:'https://ssi.solarsystemscope.com/textures/download/2k_mercury.jpg',
+ Venus:'https://ssi.solarsystemscope.com/textures/download/2k_venus_atmosphere.jpg',
+ Earth:'https://ssi.solarsystemscope.com/textures/download/2k_earth_daymap.jpg',
+ Mars:'https://ssi.solarsystemscope.com/textures/download/2k_mars.jpg',
+ Jupiter:'https://ssi.solarsystemscope.com/textures/download/2k_jupiter.jpg',
+ Saturn:'https://ssi.solarsystemscope.com/textures/download/2k_saturn.jpg',
+ Uranus:'https://ssi.solarsystemscope.com/textures/download/2k_uranus.jpg',
+ Neptune:'https://ssi.solarsystemscope.com/textures/download/2k_neptune.jpg',
+ Pluto:'https://images-assets.nasa.gov/image/PIA11707/PIA11707~large.jpg'
+};
+const sunMap='https://ssi.solarsystemscope.com/textures/download/2k_sun.jpg';
+
+const worlds=[
+ {name:'Mercury',kind:'TERRESTRIAL PLANET',r:.170,d:95,color:0x9b958b,period:88,desc:'The smallest planet, with a heavily cratered surface mapped by the MESSENGER mission.'},
+ {name:'Venus',kind:'TERRESTRIAL PLANET',r:.428,d:122,color:0xd7ad73,period:225,desc:'A rocky world hidden beneath dense golden clouds. The visible globe shows its cloud tops, not its solid surface.'},
+ {name:'Earth',kind:'TERRESTRIAL PLANET',r:.450,d:155,color:0x438ee8,period:365,desc:'Our home world, with blue oceans, continents, clouds and a single large natural satellite.'},
+ {name:'Mars',kind:'TERRESTRIAL PLANET',r:.239,d:210,color:0xc76545,period:687,desc:'A cold desert world with giant volcanoes, ancient river channels, polar ice and two small moons.'},
+ {name:'Jupiter',kind:'GAS GIANT',r:4.91,d:330,color:0xc99a70,period:4333,desc:'The largest planet, with turbulent atmospheric bands, the Great Red Spot and four major Galilean moons.'},
+ {name:'Saturn',kind:'GAS GIANT',r:4.13,d:470,color:0xd8c18b,period:10759,rings:true,desc:'A gas giant surrounded by broad icy rings and a diverse moon system led by Titan.'},
+ {name:'Uranus',kind:'ICE GIANT',r:1.79,d:650,color:0x8acbd2,period:30687,desc:'A pale cyan ice giant with an extreme axial tilt and five major classical moons represented here.'},
+ {name:'Neptune',kind:'ICE GIANT',r:1.74,d:820,color:0x416ce0,period:60190,desc:'A distant blue ice giant with powerful winds and the large captured moon Triton.'},
+ {name:'Pluto',kind:'DWARF PLANET',r:.083,d:950,color:0xc9b9a8,period:90560,desc:'An icy dwarf planet in the Kuiper Belt. Its New Horizons map shows the bright Sputnik Planitia heart-shaped region.'}
+];
+
+// Physical diameter scale: Earth radius = 0.45 scene units; Sun = 109 Earth diameters.\n// Orbital distances and moon orbital radii are illustrative/compressed; body radii are not.\n// Sun: mapped photosphere with a restrained corona glow.
+const sunMat=new THREE.MeshBasicMaterial({color:0xffb34b});
+const sun=new THREE.Mesh(new THREE.SphereGeometry(49.05,96,64),sunMat);scene.add(sun);
+loadTrackedTexture(sunMap,tex=>{tex.colorSpace=THREE.SRGBColorSpace;sunMat.map=tex;sunMat.color.set(0xffffff);sunMat.needsUpdate=true;},undefined,()=>console.warn('Sun map unavailable; retaining warm photosphere fallback.'),'Sun');
+const sunGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');const g=x.createRadialGradient(64,64,8,64,64,64);g.addColorStop(0,'rgba(255,210,115,.30)');g.addColorStop(.35,'rgba(255,145,55,.13)');g.addColorStop(1,'rgba(255,110,20,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c);})(),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+sunGlow.scale.set(145,145,1);sun.add(sunGlow);
+
+const objects=[{name:'The Sun',kind:'STAR',mesh:sun,desc:'The star at the centre of our Solar System. Its visible surface is the photosphere, with hot plasma and magnetic activity.'}];
+const planetMeshes=[];
+worlds.forEach((p,i)=>{
+ const orbit=new THREE.Mesh(new THREE.RingGeometry(p.d-.035,p.d+.035,128),new THREE.MeshBasicMaterial({color:0x7184b5,transparent:true,opacity:.23,side:THREE.DoubleSide}));
+ orbit.rotation.x=Math.PI/2;scene.add(orbit);
+ const material=new THREE.MeshStandardMaterial({color:p.color,roughness:.92,metalness:0});
+ const mesh=new THREE.Mesh(new THREE.SphereGeometry(p.r,56,40),material);
+ const pivot=new THREE.Group();scene.add(pivot);pivot.add(mesh);
+ let tiltGroup=null;
+ if(p.name==='Earth'){tiltGroup=new THREE.Group();tiltGroup.position.set(p.d,0,0);pivot.add(tiltGroup);tiltGroup.add(mesh);tiltGroup.rotation.z=THREE.MathUtils.degToRad(23.44);}
+ else mesh.position.set(p.d,0,0);
+ if(p.rings){
+  const ring=new THREE.Mesh(new THREE.RingGeometry(p.r*1.25,p.r*2.05,128),new THREE.MeshStandardMaterial({color:0xc7b58e,side:THREE.DoubleSide,transparent:true,opacity:.78,roughness:1}));
+  ring.rotation.x=Math.PI/2.35;mesh.add(ring);
+ }
+
+ const labelCanvas=document.createElement('canvas');labelCanvas.width=256;labelCanvas.height=64;
+ const lctx=labelCanvas.getContext('2d');lctx.font='24px system-ui';lctx.fillStyle='#dce7ff';lctx.textAlign='center';lctx.fillText(p.name,128,40);
+ const label=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(labelCanvas),transparent:true,depthWrite:false}));
+ label.scale.set(7,1.75,1);label.position.set(p.d,p.r+4,0);pivot.add(label);
+ if(surfaceMaps[p.name]){
+  loadTrackedTexture(surfaceMaps[p.name],tex=>{tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),6);material.map=tex;material.color.set(0xffffff);material.needsUpdate=true;},undefined,()=>console.warn('Could not load '+p.name+' map; retaining a simple fallback material.'),p.name);
+ }
+ planetMeshes.push({mesh,pivot,tiltGroup,data:p,index:i+1});
+ objects.push({name:p.name,kind:p.kind,mesh,desc:p.desc,distance:`${p.d} scene units · illustrative scale`,systemExtent:p.r*1.25});
+});
+
+// Major moons. Orbital radii, sizes and speeds are compressed for readable mobile framing.
+const moonCatalog={
+ Earth:[
+  {name:'Moon',r:0.123,orbit:2.2,speed:.010,color:0xb8b8b4,map:'https://ssi.solarsystemscope.com/textures/download/2k_moon.jpg',desc:'Earth’s natural satellite, with ancient impact basins and highlands.'}
+ ],
+ Mars:[
+  {name:'Phobos',r:0.0012,orbit:0.72,speed:.018,color:0x8c8176,map:'https://maps.jpl.nasa.gov/tmaps/pix/mar1kuu2.jpg',desc:'The larger and closer of Mars’s two small, irregular moons. The map is based on Viking imagery.'},
+  {name:'Deimos',r:0.0007,orbit:1.25,speed:.012,color:0xa69b8d,map:'https://maps.jpl.nasa.gov/tmaps/pix/mar2kuu2.jpg',desc:'The smaller, more distant Martian moon, mapped from Viking imagery.'}
+ ],
+ Jupiter:[
+  {name:'Io',r:0.196,orbit:14.0,speed:.016,color:0xd8a33d,map:'https://maps.jpl.nasa.gov/tmaps/pix/jup1vss2.jpg',desc:'A volcanically active moon with sulfur-rich yellow, orange and dark terrain. Map assembled from Voyager and Galileo-era data.'},
+  {name:'Europa',r:0.156,orbit:20.0,speed:.012,color:0xd8d1bd,map:'https://maps.jpl.nasa.gov/tmaps/pix/jup2vss2.jpg',desc:'An icy moon crossed by a network of fractures. This available global map is a Voyager-era grayscale mosaic.'},
+  {name:'Ganymede',r:0.272,orbit:27.0,speed:.009,color:0xaaa69b,map:'https://maps.jpl.nasa.gov/tmaps/pix/jup3vss2.jpg',desc:'The largest moon in the Solar System, with ancient dark terrain and brighter grooved regions.'},
+  {name:'Callisto',r:0.247,orbit:37.0,speed:.006,color:0x8b8983,map:'https://maps.jpl.nasa.gov/tmaps/pix/jup4vss2.jpg',desc:'A heavily cratered icy moon with an ancient surface.'}
+ ],
+ Saturn:[
+  {name:'Enceladus',r:0.039,orbit:11.0,speed:.014,color:0xe7e6df,map:'https://maps.jpl.nasa.gov/tmaps/pix/sat2vss2.jpg',desc:'A bright icy moon with fractures near its south pole and active water-ice plumes.'},
+  {name:'Rhea',r:0.068,orbit:18.0,speed:.010,color:0xbdbbb5,map:'https://maps.jpl.nasa.gov/tmaps/pix/sat5vss2.jpg',desc:'Saturn’s second-largest moon, an icy body covered in impact craters.'},
+  {name:'Titan',r:0.221,orbit:28.0,speed:.007,color:0xd58c43,map:'https://images-assets.nasa.gov/image/PIA19658/PIA19658~large.jpg',desc:'Saturn’s largest moon. Its Cassini map uses near-infrared observations to reveal surface albedo patterns beneath its dense atmosphere.'},
+  {name:'Iapetus',r:0.058,orbit:42.0,speed:.004,color:0x9a8f80,map:'https://maps.jpl.nasa.gov/tmaps/pix/sat8vss2.jpg',desc:'A two-toned moon with a bright hemisphere, a dark hemisphere and a prominent equatorial ridge.'}
+ ],
+ Uranus:[
+  {name:'Miranda',r:0.021,orbit:7.0,speed:.015,color:0xaaa9a4,map:'https://maps.jpl.nasa.gov/tmaps/pix/ura5vuu2.jpg',desc:'A small icy moon with dramatic cliffs and patchwork terrain.'},
+  {name:'Ariel',r:0.044,orbit:12.0,speed:.012,color:0xbab9b3,map:'https://maps.jpl.nasa.gov/tmaps/pix/ura1vuu2.jpg',desc:'An icy moon with valleys, fault scarps and relatively bright terrain.'},
+  {name:'Umbriel',r:0.038,orbit:17.0,speed:.009,color:0x777875,map:'https://maps.jpl.nasa.gov/tmaps/pix/ura2vuu2.jpg',desc:'A dark, heavily cratered Uranian moon.'},
+  {name:'Titania',r:0.079,orbit:24.0,speed:.007,color:0xb2b0aa,map:'https://maps.jpl.nasa.gov/tmaps/pix/ura3vuu2.jpg',desc:'Uranus’s largest moon, with large fault systems and impact craters.'},
+  {name:'Oberon',r:0.076,orbit:31.0,speed:.005,color:0x999791,map:'https://maps.jpl.nasa.gov/tmaps/pix/ura4vuu2.jpg',desc:'A distant, heavily cratered icy moon of Uranus.'}
+ ],
+ Neptune:[
+  {name:'Triton',r:0.17,orbit:20.0,speed:-.008,color:0xc4b9ad,map:'https://maps.jpl.nasa.gov/tmaps/pix/nep1vuu2.jpg',desc:'Neptune’s large retrograde moon, with an icy surface mapped from limited Voyager 2 coverage.'}
+ ]
+};
+const moonMeshes=[];
+
+const moonObjects=[];
+const moonMapCache=new Map();
+function loadMoonMap(url,material,label){
+ if(!url)return;
+ if(moonMapCache.has(url)){material.map=moonMapCache.get(url);material.needsUpdate=true;return;}
+ loadTrackedTexture(url,tex=>{
+  tex.colorSpace=THREE.SRGBColorSpace;
+  tex.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),4);
+  moonMapCache.set(url,tex);
+  material.map=tex;material.color.set(0xffffff);material.needsUpdate=true;
+ },undefined,()=>console.warn('Moon map unavailable: '+url),label);
+}
+planetMeshes.forEach(({mesh,pivot,data})=>{
+ const entries=moonCatalog[data.name]||[];
+ let maxOrbit=0;
+ const moonSystem=new THREE.Group();
+ moonSystem.position.set(data.d,0,0);
+ pivot.add(moonSystem);
+ entries.forEach((m,index)=>{
+  maxOrbit=Math.max(maxOrbit,m.orbit+m.r);
+  const orbitPivot=new THREE.Group();
+  moonSystem.add(orbitPivot);
+  const mat=new THREE.MeshStandardMaterial({color:m.color,roughness:.98,metalness:0});
+  const moon=new THREE.Mesh(new THREE.SphereGeometry(m.r,32,24),mat);
+  moon.position.set(m.orbit,0,0);
+  orbitPivot.add(moon);
+  if(m.map)loadMoonMap(m.map,mat,m.name);
+  const item={mesh:moon,orbitPivot,orbitSpeed:m.speed,data:m,parent:data.name};
+  moonMeshes.push(item);
+  moonObjects.push({name:m.name,kind:'NATURAL SATELLITE',mesh:moon,desc:m.desc,distance:'Moon of '+data.name,systemExtent:m.r*5});
+ });
+ data.moonSystem=moonSystem;
+ data.systemExtent=Math.max(data.r*1.25,maxOrbit+1.0);
+ const parentObject=objects.find(o=>o.name===data.name);
+ if(parentObject)parentObject.systemExtent=data.systemExtent;
+});
+objects.push(...moonObjects);
+
+// Load planetary maps after material creation. Venus uses cloud-top imagery; Pluto uses the New Horizons global color map.
+
+// Seeded random generator used by the asteroid belt, Kuiper Belt and Oort Cloud.
+function seeded(seed){let x=seed>>>0;return()=>{x=(1664525*x+1013904223)>>>0;return x/4294967296;};}
+
+// Lightweight particle belts. These are visual guides, not scale-accurate populations.
+function particleBelt(count,minR,maxR,size,color,opacity,seed){
+ const rnd=seeded(seed),positions=[];
+ for(let i=0;i<count;i++){
+  const a=rnd()*Math.PI*2,r=minR+rnd()*(maxR-minR),y=(rnd()-.5)*(maxR-minR)*.075;
+  positions.push(Math.cos(a)*r,y,Math.sin(a)*r);
+ }
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ const pts=new THREE.Points(geo,new THREE.PointsMaterial({color,size,transparent:true,opacity,sizeAttenuation:true}));
+ scene.add(pts);return pts;
+}
+const asteroidBelt=particleBelt(1800,265,310,1.05,0xb6a58b,.78,101);
+const kuiperBelt=particleBelt(1700,990,1130,1.25,0x9eb6d5,.62,202);
+function makeOortCloud(count){
+ const rnd=seeded(303),positions=[];
+ for(let i=0;i<count;i++){
+  const u=rnd()*2-1,a=rnd()*Math.PI*2,s=Math.sqrt(1-u*u),r=1500+rnd()*350;
+  positions.push(r*s*Math.cos(a),r*u,r*s*Math.sin(a));
+ }
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ const cloud=new THREE.Points(geo,new THREE.PointsMaterial({color:0x9bb4df,size:3.1,transparent:true,opacity:.66,sizeAttenuation:true}));
+ scene.add(cloud);return cloud;
+}
+const oortCloud=makeOortCloud(5200);
+const outerLabel=(text,x,y,z,color)=>{
+ const c=document.createElement('canvas');c.width=512;c.height=96;const ctx=c.getContext('2d');ctx.font='26px system-ui';ctx.textAlign='center';ctx.fillStyle=color;ctx.fillText(text,256,54);
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,opacity:.72}));s.scale.set(42,8,1);s.position.set(x,y,z);scene.add(s);
+};
+outerLabel('ASTEROID BELT',288,18,0,'#b6a58b');outerLabel('KUIPER BELT',1060,22,0,'#9eb6d5');outerLabel('OORT CLOUD · ILLUSTRATIVE',0,0,1680,'#a9c1eb');
+
+// Selection and camera handling.
+const raycaster=new THREE.Raycaster();const pointer=new THREE.Vector2();
+const infoPanel=document.querySelector('#infoPanel');
+const overviewButton=document.querySelector('#overviewButton');
+const closeInfo=document.querySelector('#closeInfo');
+let selected=0,cameraGoal=null,targetGoal=null;
+function showInfo(i){
+ selected=i;const o=objects[i];
+ document.querySelector('#kind').textContent=o.kind;
+ document.querySelector('#name').textContent=o.name;
+ document.querySelector('#desc').textContent=o.desc;
+ infoPanel.classList.add('visible');
+ const focus=o.mesh.getWorldPosition(new THREE.Vector3());
+ const direction=camera.position.clone().sub(controls.target).normalize();
+ // Selecting a planet frames its complete moon system; selecting a moon frames that moon.
+ const radius=o.systemExtent || (o.mesh.geometry?.parameters?.radius || 1);
+ const framingRadius=o.name==='Saturn'?Math.max(radius,12.5):radius;
+ const verticalFov=THREE.MathUtils.degToRad(camera.fov);
+ const minFocusDistance=o.kind==='NATURAL SATELLITE'
+  ?Math.max(.015,(o.mesh.geometry?.parameters?.radius||.01)*4):8;
+ const distance=Math.max(minFocusDistance,framingRadius/Math.tan(verticalFov/2)*1.22);
+ cameraGoal=focus.clone().add(direction.multiplyScalar(distance));targetGoal=focus;
+}
+function returnToSystem(hidePanel=true){
+ cameraGoal=null;targetGoal=null;
+ const direction=camera.position.clone().sub(controls.target).normalize();
+ targetGoal=new THREE.Vector3(0,0,0);
+ cameraGoal=direction.multiplyScalar(2550);
+ if(hidePanel)infoPanel.classList.remove('visible');
+}
+overviewButton.addEventListener('click',()=>returnToSystem(true));
+closeInfo.addEventListener('click',()=>returnToSystem(true));
+
+// A drag is never treated as a tap. This prevents fast planet rotation from
+// accidentally selecting a different object when the finger is released.
+let pointerDown=null;
+renderer.domElement.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='mouse'&&e.button!==0)return;
+ pointerDown={x:e.clientX,y:e.clientY,id:e.pointerId,time:performance.now()};
+});
+renderer.domElement.addEventListener('pointerup',e=>{
+ if(!pointerDown||pointerDown.id!==e.pointerId)return;
+ const dx=e.clientX-pointerDown.x,dy=e.clientY-pointerDown.y;
+ const elapsed=performance.now()-pointerDown.time;pointerDown=null;
+ if(Math.hypot(dx,dy)>9||elapsed>650)return;
+ pointer.x=e.clientX/innerWidth*2-1;pointer.y=-(e.clientY/innerHeight)*2+1;
+ raycaster.setFromCamera(pointer,camera);
+ const hits=raycaster.intersectObjects([sun,...planetMeshes.map(x=>x.mesh),...moonMeshes.map(x=>x.mesh)],false);
+ if(hits.length){
+  const idx=objects.findIndex(o=>o.mesh===hits[0].object);
+  if(idx>=0)showInfo(idx);
+ }
+});
+renderer.domElement.addEventListener('pointercancel',()=>{pointerDown=null;});
+
+let t=0;
+function animate(){
+ requestAnimationFrame(animate);t+=.0007;
+ sun.rotation.y+=.00035;
+  moonMeshes.forEach(({orbitPivot,orbitSpeed,mesh})=>{orbitPivot.rotation.y+=orbitSpeed*.01;mesh.rotation.y+=.0012;});
+ planetMeshes.forEach(({pivot,data,mesh,tiltGroup})=>{
+  const orbitAngle=t*(365/data.period)*.18;
+  pivot.rotation.y=orbitAngle;
+  mesh.rotation.y+=data.name==='Earth'?.0018:.002;
+  if(tiltGroup)tiltGroup.rotation.y=-orbitAngle;
+ });
+ asteroidBelt.rotation.y=.000035;kuiperBelt.rotation.y=.000012;oortCloud.rotation.y=.000003;
+ if(cameraGoal&&targetGoal){
+  camera.position.lerp(cameraGoal,.075);controls.target.lerp(targetGoal,.075);
+  if(camera.position.distanceTo(cameraGoal)<.05&&controls.target.distanceTo(targetGoal)<.05){camera.position.copy(cameraGoal);controls.target.copy(targetGoal);cameraGoal=null;targetGoal=null;}
+ }
+ controls.update();renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));});
+loading.style.opacity='0';setTimeout(()=>{if(loading.isConnected)loading.remove();},500);
+}catch(error){
+ console.error(error);
+ setLoadingError('Scene initialization failed: '+(error?.message||error));
+}
+</script>
+</body>
+</html>

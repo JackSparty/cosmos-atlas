@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04060a">
+<title>Cosmos Atlas</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%2304060a'/><circle cx='16' cy='16' r='5' fill='%23ffc861'/><circle cx='16' cy='16' r='11' fill='none' stroke='%23e9dfc8' stroke-width='1.5'/></svg>">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Map of the Solar System. Drag to turn, scroll or pinch to zoom, tap a world to visit it."></canvas>
+<div id="labels" aria-hidden="true"></div>
+
+<header>
+  <div>
+    <h1>Cosmos Atlas</h1>
+    <p>Sizes and distances to scale</p>
+  </div>
+  <details id="options">
+    <summary>View</summary>
+    <div class="panel">
+      <label><input type="checkbox" id="soft" checked> Soften the dark side</label>
+      <label><input type="checkbox" id="orbits" checked> Orbits</label>
+      <label><input type="checkbox" id="names" checked> Names</label>
+      <p>Maps: Solar System Scope, CC BY 4.0. Pluto: NASA/JHUAPL/SwRI. Stars: ESA Gaia DR3; a few of the brightest are missing from that catalogue. Orbits: NASA/JPL.</p>
+    </div>
+  </details>
+</header>
+
+<p id="notice" role="status" hidden></p>
+
+<section id="card" class="panel" aria-live="polite" hidden>
+  <button id="close" type="button" aria-label="Close details">×</button>
+  <p id="kind"></p>
+  <h2 id="name"></h2>
+  <p id="about"></p>
+  <dl id="facts"></dl>
+</section>
+
+<footer>
+  <nav id="places" aria-label="Go to"></nav>
+  <div id="time" class="panel">
+    <div class="moment">
+      <button id="pause" type="button" aria-label="Pause time">❚❚</button>
+      <label><span class="hidden">Date and time, UTC</span><input id="date" type="datetime-local" step="1"></label>
+      <span class="utc">UTC</span>
+      <button id="now" type="button">Now</button>
+    </div>
+    <label class="speed"><span id="rate">Real time</span><input id="speed" type="range" min="-5" max="5" step="1" value="0" list="notches" aria-label="Speed of time"></label>
+  </div>
+</footer>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

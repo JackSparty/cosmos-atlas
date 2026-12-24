@@ -1,0 +1,32 @@
+# Cosmos Atlas
+
+A real-time map of the cosmos, made to be explored on a phone. It starts with the Solar System.
+It is not a physics simulator: there are no collisions or gravity experiments.
+
+**To run it:** double-click `Start Cosmos Atlas.cmd`.
+
+## What is where
+
+| Path | Purpose |
+|---|---|
+| `src/ephemeris.js` | Works out where every body is, and which way it faces, at any moment |
+| `src/bodies.js` | Facts and descriptions |
+| `src/scene.js` | The 3D scene: globes, light, orbits, stars |
+| `src/camera.js` | Turning, zooming, flying to a world |
+| `src/main.js`, `src/style.css`, `index.html` | Screen, time controls, labels |
+| `tools/fetch-assets.mjs` | Downloads maps and stars once into `public/` |
+| `tools/check-positions.mjs` | Compares our positions with JPL Horizons |
+| `ChatGPT/` | The earlier versions, up to V3.8. Reference only; do not edit |
+
+## Rules that carry over from the requirements
+
+- Real maps and measurements only. If something is missing, say so; never invent it.
+- Sizes and distances stay true to scale. Markers show where small worlds are.
+- The app never calls JPL directly. Tools fetch data, save it, and the app reads the saved copy.
+- Finish the Solar System before moving on to the wider galaxy.
+
+## Next
+
+1. iPhone testing over Wi-Fi, and speed on the phone
+2. The other major moons, then real asteroids from JPL
+3. More Gaia stars, with their distances and motions

@@ -10,12 +10,14 @@
     "fetch-asteroids": "node tools/fetch-asteroids.mjs",
     "check-asteroids": "node tools/check-asteroids.mjs",
     "check-positions": "node tools/check-positions.mjs",
-    "phone": "vite build && vite preview --host --port 4180 --strictPort"
+    "phone": "vite build && vite preview --host --port 4180 --strictPort",
+    "project-document": "node tools/make-project-document.cjs"
   },
   "dependencies": {
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "docx": "^9.20.0",
     "vite": "^8.4.6"
   }
 }

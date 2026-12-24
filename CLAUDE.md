@@ -2,6 +2,8 @@
 
 A personal hobby project: a real-time, explorable atlas of the cosmos, built and tested on a PC first and
 meant for an iPhone. Read `README.md`, `DATA_SOURCES.md` and `VERSION_HISTORY.md` before changing anything.
+The main project document is `Cosmos Atlas - Project Requirements and History.docx`: update it with every
+new version by editing `tools/make-project-document.cjs` and running `npm.cmd run project-document`.
 
 ## Setting up on a new PC
 1. Install Node.js LTS and Git.

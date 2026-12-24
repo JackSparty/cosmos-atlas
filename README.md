@@ -25,6 +25,8 @@ The iPhone must be on the same Wi-Fi. Only the finished app is shared, not this 
 | `tools/fit-moons.mjs` | Fits the moon orbits to JPL Horizons and tests them |
 | `src/asteroids.js` | Asteroid orbits, descriptions and how far to trust them |
 | `tools/fetch-asteroids.mjs`, `tools/check-asteroids.mjs` | Download asteroid orbits from JPL, and test them |
+| `Cosmos Atlas - Project Requirements and History.docx` | The main project document: vision, requirements, decisions, rules and full history. Update it with every version |
+| `tools/make-project-document.cjs` | Builds the main project document. Edit the text there, then run `npm.cmd run project-document` |
 | `ChatGPT/` | The earlier versions, up to V3.8. Reference only; do not edit |
 
 ## Rules that carry over from the requirements

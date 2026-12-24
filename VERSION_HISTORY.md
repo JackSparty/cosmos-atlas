@@ -2,6 +2,37 @@
 
 Versions V3.0 to V3.8 are described in the requirements document in `ChatGPT/`.
 
+## 4.3.0 - 24 December 2026
+
+Parent: 4.2.0.
+
+**Added**
+- Asteroids you visit are drawn as rocks instead of plain balls:
+  - 8 have NASA's measured shapes: Eros, Itokawa, Bennu, Vesta, Toutatis, Geographos, Kleopatra and Mithra.
+  - Haumea has its measured egg shape and widths.
+  - Those wider than 400 km, such as Ceres, stay round, because their own gravity has pulled them that way.
+  - All others get one of 7 made-up rocky shapes, and their details say so.
+- The 15,000 distant asteroids stay as dots, which is how they would look from that far away.
+
+**Fixed**
+- Haumea's size: it showed as roughly 3,330 km, estimated from its brightness. It now shows its measured
+  2,322 x 1,704 x 1,026 km.
+
+**Not included:** real shapes for Ryugu, Psyche and Apophis. NASA's archive of shape models blocks automated
+downloads, and the NASA 3D collection does not have them. Which way each asteroid is turned is not shown.
+
+**Tests**
+- Eros and Itokawa come from NASA as two halves for 3D printing. The tool joins them back up; the cut faces
+  match to within 0.09 percent of their length.
+- Eros, Itokawa, Bennu, Ceres, Haumea, Apophis and several unnamed asteroids checked by eye at phone and desktop
+  size in the Claude desktop app's browser. Making a rocky shape the first time takes 30 to 50 thousandths of a
+  second on the PC. Pass.
+- Not tested: these new shapes on the real iPhone.
+
+**First test on the real iPhone (4.2.0), 24 December 2026**, over home Wi-Fi, reported by the owner:
+movement is smooth, tapping a planet flies to it well, and asteroids are visible and can be tapped. Pass.
+Not separately reported: two-finger zoom, the time controls, turning the phone sideways, warmth and battery.
+
 ## 4.2.0 - 24 December 2026
 
 Parent: 4.1.0.

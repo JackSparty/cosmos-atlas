@@ -2,6 +2,7 @@
 // Everything hangs from `world`, which is shifted so the focused body sits at the origin;
 // that keeps numbers small near the camera and prevents shaking at large distances.
 import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BODIES } from './bodies.js';
 import { asteroidOrbit, trustedYears, ROCK_COLOURS } from './asteroids.js';
 import { heliocentric, planetOrbit, pointOnOrbit, moonFromEarth, moonOrbit, lockedAxes, bodyAxes, skyDirection, DAY_MS } from './ephemeris.js';
@@ -109,12 +110,34 @@ export function createScene(canvas, onMapFailed) {
       clouds.push({ group, cloud, limit: trustedYears(group.id) * 365.25 });
     }
   }
-  // Give one asteroid a globe, an orbit line and a place to visit.
+  // Shapes for asteroids met up close. Each is made once and reused.
+  let shapeFile = null;
+  const shapeCache = new Map();
+  function useShapes(file) { shapeFile = file; }
+  function rockShape(shape) {
+    const key = shape.kind === 'real' ? shape.key : shape.kind === 'rock' ? 'rock' + shape.variant : 'ball';
+    if (!shapeCache.has(key)) {
+      const geometry = shape.kind === 'real' ? measuredShape(shapeFile.shapes[shape.key], shapeFile.scale)
+        : shape.kind === 'rock' ? typicalRock(shape.variant) : sphere;
+      geometry.computeBoundingSphere();
+      shapeCache.set(key, geometry);
+    }
+    return shapeCache.get(key);
+  }
+  // Give one asteroid a body, an orbit line and a place to visit.
   function addRock(body) {
-    const radius = body.radius / KM_PER_UNIT, group = new THREE.Group();
-    const material = new THREE.MeshStandardMaterial({ color: 0x8d867c, roughness: 1, metalness: 0 });
-    const mesh = new THREE.Mesh(sphere, material);
-    mesh.scale.setScalar(radius);
+    const size = body.radius / KM_PER_UNIT, group = new THREE.Group();
+    const geometry = rockShape(body.shape);
+    // Both sides are drawn, so the few tiny gaps left by simplifying a measured shape do not show.
+    const material = new THREE.MeshStandardMaterial({ color: 0x8d867c, roughness: 1, metalness: 0, vertexColors: geometry.hasAttribute('color'), side: body.shape.kind === 'real' ? THREE.DoubleSide : THREE.FrontSide });
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.scale.setScalar(size);
+    // Haumea: its three measured widths, relative to a ball of the same volume.
+    if (body.shape.kind === 'egg') {
+      const [a, b, c] = body.shape.axes, mean = Math.cbrt(a * b * c);
+      mesh.scale.set(a / mean, c / mean, b / mean).multiplyScalar(size);
+    }
+    const radius = geometry.boundingSphere.radius * Math.max(mesh.scale.x, mesh.scale.y, mesh.scale.z); // its farthest point, for framing
     group.add(mesh);
     world.add(group);
     const item = { body, radius, group, km: [0, 0, 0], position: group.position, orbit: addOrbit(world, body.color), rock: true };
@@ -253,7 +276,7 @@ export function createScene(canvas, onMapFailed) {
 
   return {
     renderer, camera, world, items, find, setTime, render, resize, loadStars,
-    addAsteroids, addRock, removeRock, showClouds, rockAt,
+    addAsteroids, addRock, removeRock, showClouds, rockAt, useShapes,
     setSoftLight: (on) => { fill.intensity = on ? 0.5 : 0.012; },
     setOrbits: (on) => { orbitsOn = on; },
     // The planet whose moons matter now: load their maps and draw their paths.
@@ -267,6 +290,73 @@ export function createScene(canvas, onMapFailed) {
       }
     },
   };
+}
+
+// A measured shape from tools/fetch-shapes.mjs: whole numbers, where `scale` means radius 1.
+function measuredShape({ position, index }, scale) {
+  const bytes = (text) => Uint8Array.from(atob(text), (ch) => ch.charCodeAt(0)).buffer;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(new Int16Array(bytes(position)), (v) => v / scale), 3));
+  geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes(index)), 1));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+// One of a few made-up rocky shapes for asteroids whose real shape is unknown: stretched,
+// lumpy and cratered, with a rough surface. The same number always gives the same rock.
+function typicalRock(variant) {
+  let seed = 7919 * (variant + 1);
+  const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const direction = () => new THREE.Vector3(random() * 2 - 1, random() * 2 - 1, random() * 2 - 1).normalize();
+  // Typical proportions of small asteroids: longest to shortest about 1 : 0.8 : 0.6.
+  const stretch = new THREE.Vector3(1, 0.62 + random() * 0.3, 0.5 + random() * 0.25);
+  const lumps = Array.from({ length: 7 }, () => ({ at: direction(), width: 0.5 + random() * 0.7, height: (random() - 0.4) * 0.28 }));
+  const craters = Array.from({ length: 16 }, () => ({ at: direction(), width: 0.08 + random() ** 2 * 0.35 }));
+  const offset = direction().multiplyScalar(10 * variant + 3);
+  const geometry = mergeVertices(new THREE.IcosahedronGeometry(1, 32).deleteAttribute('normal').deleteAttribute('uv'));
+  const p = geometry.attributes.position, colours = new Float32Array(p.count * 3), v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    let height = 1, shade = 0;
+    for (const lump of lumps) height += lump.height * Math.exp(-((v.distanceTo(lump.at) / lump.width) ** 2));
+    for (const { at, width } of craters) {
+      const d = v.distanceTo(at) / width;
+      if (d < 1.4) { const dent = d < 1 ? (d * d - 1) * 0.45 : (1.4 - d) * 0.3; height += dent * width * 0.5; shade += dent * 0.5; }
+    }
+    const rough = roughness(v.x * 6 + offset.x, v.y * 6 + offset.y, v.z * 6 + offset.z);
+    height += rough * 0.05;
+    v.multiplyScalar(height).multiply(stretch);
+    p.setXYZ(i, v.x, v.y, v.z);
+    const tone = THREE.MathUtils.clamp(1 + shade * 0.7 + rough * 0.4, 0.55, 1.2);
+    colours.set([tone, tone, tone], i * 3);
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  // Scale to the volume of a ball of radius 1, so the stated width still holds.
+  const { array } = p, index = geometry.index.array;
+  let volume = 0;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let t = 0; t < index.length; t += 3) {
+    a.fromArray(array, index[t] * 3); b.fromArray(array, index[t + 1] * 3); c.fromArray(array, index[t + 2] * 3);
+    volume += a.dot(b.cross(c)) / 6;
+  }
+  geometry.scale(...Array(3).fill(Math.cbrt((4 * Math.PI) / 3 / Math.abs(volume))));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+// Smooth random bumps from -1 to 1, a few sizes added together.
+function roughness(x, y, z) {
+  let total = 0, amount = 0.5;
+  for (let octave = 0; octave < 4; octave++, x *= 2.1, y *= 2.1, z *= 2.1, amount *= 0.5) total += amount * valueNoise(x, y, z);
+  return total;
+}
+function valueNoise(x, y, z) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  const fade = (t) => t * t * (3 - 2 * t), u = fade(x - xi), w = fade(y - yi), s = fade(z - zi);
+  const corner = (i, j, k) => { const h = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return (h - Math.floor(h)) * 2 - 1; };
+  const mix = THREE.MathUtils.lerp;
+  return mix(
+    mix(mix(corner(xi, yi, zi), corner(xi + 1, yi, zi), u), mix(corner(xi, yi + 1, zi), corner(xi + 1, yi + 1, zi), u), w),
+    mix(mix(corner(xi, yi, zi + 1), corner(xi + 1, yi, zi + 1), u), mix(corner(xi, yi + 1, zi + 1), corner(xi + 1, yi + 1, zi + 1), u), w), s);
 }
 
 function rockCloud(data, { id, first, count }, pixelRatio) {

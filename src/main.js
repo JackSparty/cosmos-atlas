@@ -110,6 +110,10 @@ async function loadAsteroids() {
     return file.endsWith('json') ? response.json() : response.arrayBuffer();
   }));
   rocks = readAsteroids(info, bytes);
+  // Measured shapes are a bonus: without them, asteroids are drawn as typical rocks.
+  const shapeFile = await fetch('/data/shapes.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  rocks.shapes = shapeFile?.shapes ?? null;
+  space.useShapes(shapeFile);
   space.addAsteroids(rocks);
   space.setTime(time.ms);
   for (const [name] of FAMOUS) {

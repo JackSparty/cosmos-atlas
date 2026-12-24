@@ -25,6 +25,7 @@ The iPhone must be on the same Wi-Fi. Only the finished app is shared, not this 
 | `tools/fit-moons.mjs` | Fits the moon orbits to JPL Horizons and tests them |
 | `src/asteroids.js` | Asteroid orbits, descriptions and how far to trust them |
 | `tools/fetch-asteroids.mjs`, `tools/check-asteroids.mjs` | Download asteroid orbits from JPL, and test them |
+| `tools/fetch-shapes.mjs` | Downloads NASA's measured asteroid shapes once and simplifies them for the phone |
 | `Cosmos Atlas - Project Requirements and History.docx` | The main project document: vision, requirements, decisions, rules and full history. Update it with every version |
 | `tools/make-project-document.cjs` | Builds the main project document. Edit the text there, then run `npm.cmd run project-document` |
 | `ChatGPT/` | The earlier versions, up to V3.8. Reference only; do not edit |
@@ -38,6 +39,6 @@ The iPhone must be on the same Wi-Fi. Only the finished app is shared, not this 
 
 ## Next
 
-1. iPhone testing over Wi-Fi, and speed on the phone
+1. Finish the iPhone testing: two-finger zoom, time controls, turning sideways, warmth and battery
 2. Close approaches to Earth, such as Apophis in April 2029
 3. More Gaia stars, with their distances and motions

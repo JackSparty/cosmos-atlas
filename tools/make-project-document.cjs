@@ -56,7 +56,7 @@ const add = (...items) => body.push(...items);
 add(
   new Paragraph({ alignment: AlignmentType.LEFT, spacing: { before: 1200, after: 120 }, children: [new TextRun({ text: 'COSMOS ATLAS', bold: true, size: 56, color: ACCENT })] }),
   new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: 'Project Requirements, Decisions and Version History', size: 32, color: ACCENT })] }),
-  new Paragraph({ spacing: { after: 600 }, border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: '8EAADB', space: 6 } }, children: [new TextRun({ text: 'Claude edition  |  From version 4.0 onwards  |  Updated 24 December 2026 (version 4.2.0)', size: 22, color: '595959' })] }),
+  new Paragraph({ spacing: { after: 600 }, border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: '8EAADB', space: 6 } }, children: [new TextRun({ text: 'Claude edition  |  From version 4.0 onwards  |  Updated 24 December 2026 (version 4.3.0)', size: 22, color: '595959' })] }),
   P('This is the main project document for Cosmos Atlas. It carries forward everything that has not changed from the earlier ChatGPT project document: the vision, the requirements, the reported problems and the working rules. It summarises the ChatGPT versions on one page, and then continues the history with the versions built with Claude.'),
   P('The earlier document is kept, unchanged, at **ChatGPT/Cosmos_Atlas_Project_History_and_Requirements.docx**. It remains the detailed record of versions up to V3.8. Its technical sections are not repeated here, because version 4.0 was a fresh build with a new technical approach.'),
   NOTE('**Evidence standard, carried over.** This document keeps the earlier rule of separating what was requested, what was built, what was tested and what was accepted. A feature is not described as working unless it was tested, and every test says where it was run. Nothing that could not be checked is presented as fact.'),
@@ -96,8 +96,8 @@ add(
 // 2. Requirements
 add(
   H1('2. Requirements and their status'),
-  P('The requirements below are carried over from the ChatGPT document. The last column shows where each one stands in version 4.2.0.'),
-  table(['Area', 'Requirement', 'Status in 4.2.0'], [
+  P('The requirements below are carried over from the ChatGPT document. The last column shows where each one stands in version 4.3.0.'),
+  table(['Area', 'Requirement', 'Status in 4.3.0'], [
     ['3D scene', 'A real navigable 3D scene, not a flat diagram.', 'Built and tested on the PC.'],
     ['Sun', 'A convincing 3D Sun with visible surface texture and a layered look; solar activity or flares where feasible.', 'Real surface map and a glow. Flares and solar activity are not built.'],
     ['Planets', 'All major planets have recognisable, credible maps; no plain coloured spheres.', 'Real maps for all planets, stored with the app, so they always load. Earth has clouds and city lights on the night side; Saturn has rings with its shadow.'],
@@ -106,11 +106,11 @@ add(
     ['Lighting', 'Planets bright enough to inspect, with believable light and shade.', 'Built; the lit and dark sides are correct for the date.'],
     ['Rotation and tilt', 'Earth\'s spin and tilt give a useful sense of day, night and seasons, without an elaborate physics simulation.', 'Every world spins and tilts using IAU values, so Earth shows the right day and night for the date.'],
     ['Moons', 'Include moons; selecting a giant planet makes its moons explorable.', 'Our Moon plus 16 large moons at their real positions. Each planet lists its moons, with "See all moons".'],
-    ['Small bodies', 'Asteroids, Pluto, Kuiper Belt and Oort Cloud as appropriate.', '14,919 real asteroids and Kuiper Belt objects from JPL, plus Pluto. Oort Cloud left out on purpose (see section 3).'],
+    ['Small bodies', 'Asteroids, Pluto, Kuiper Belt and Oort Cloud as appropriate.', '14,919 real asteroids and Kuiper Belt objects from JPL, plus Pluto. Close up, 8 show NASA\'s measured shapes and Haumea its measured egg shape; others are rocky shapes marked as illustrative. Oort Cloud left out on purpose (see section 3).'],
     ['Navigation', 'Selecting an object focuses on it without trapping the user or causing jumps.', 'The camera follows the selected world. Closing the details no longer moves the camera. Tested on the PC.'],
     ['Information', 'A details panel when something is selected; no large permanent panels.', 'Built: details appear only on selection.'],
     ['Time', '(Added in V3.8) Choose the date and time, play forward or back.', 'Built with real positions. Asteroids are hidden at dates where their positions cannot be trusted, and the app says so.'],
-    ['Performance', 'Smooth on phone and desktop; no unnecessary load.', 'Smooth on the PC. **Not yet tested on a real iPhone.**'],
+    ['Performance', 'Smooth on phone and desktop; no unnecessary load.', 'Smooth on the PC, and on the real iPhone in its first test (4.2.0). Some iPhone checks still to do.'],
     ['Honesty about failures', 'Report failed maps or data instead of silently substituting.', 'Built: failed maps are reported on screen.'],
   ], [16, 42, 42]),
   gap(),
@@ -139,7 +139,7 @@ add(
 add(
   H1('4. Reported problems and how they are handled'),
   P('Problems the owner reported during the ChatGPT versions, and what the current version does about each. They stay on this list so they never come back.'),
-  table(['Reported problem', 'What must happen', 'Status in 4.2.0'], [
+  table(['Reported problem', 'What must happen', 'Status in 4.3.0'], [
     ['Planets looked like coloured circles despite map code.', 'Maps must really load; failures must be shown.', 'Fixed. Maps are stored with the app, so no outside website can block them.'],
     ['The Sun looked messy; a helper axis line was visible; orbits or planets were missing.', 'A controlled Sun, clear orbits and bodies, no helper lines.', 'Fixed in the new build.'],
     ['A large permanent pop-up and technical information took up the screen.', 'Details only after selecting something.', 'Fixed.'],
@@ -184,6 +184,8 @@ add(
     ['Our Moon', 'Lunar theory (Meeus), checked against JPL Horizons', ''],
     ['16 other moons', 'JPL moon orbit values, fitted to JPL Horizons', 'Within 0.7 degrees from 1953 to 2048, except Miranda (3.4)'],
     ['14,919 asteroids and Kuiper Belt objects', 'JPL Small-Body Database', 'Hidden beyond 10 years from the download (near-Earth: 2, Kuiper Belt: 50). Sizes without a measurement are estimated from brightness'],
+    ['8 asteroid shapes', 'NASA 3D Resources, free and without copyright', 'Simplified for the phone; which measurements each came from is not stated'],
+    ['Haumea\'s shape', 'Occultation of 2017 (Ortiz et al., Nature)', '2,322 × 1,704 × 1,026 km'],
     ['Spin and tilt', 'IAU rotation values', ''],
     ['Planet, Sun, Moon, cloud and ring maps', 'Solar System Scope, CC BY 4.0', 'Credit required'],
     ['Pluto and moon maps', 'NASA / JPL', 'Some moons were never fully photographed; those areas are plain grey'],
@@ -197,8 +199,8 @@ add(
 add(
   H1('7. When the Solar System counts as finished'),
   P('Acceptance criteria carried over from the ChatGPT document, with their status. Updated where the true-scale decision changed them.'),
-  table(['Criterion', 'Status in 4.2.0'], [
-    ['Starts reliably on the desktop browser and on the iPhone.', 'PC: yes. iPhone: **not yet tested.**'],
+  table(['Criterion', 'Status in 4.3.0'], [
+    ['Starts reliably on the desktop browser and on the iPhone.', 'PC: yes. iPhone: yes, in the first test on 24 December 2026.'],
     ['The Sun and all eight planets are present, recognisable and selectable.', 'Yes, on the PC.'],
     ['Maps load from documented sources; failures are reported accurately.', 'Yes.'],
     ['The Sun looks convincing without hiding nearby worlds.', 'Yes, by eye on the PC.'],
@@ -208,7 +210,7 @@ add(
     ['Moon systems can be explored without losing the parent planet.', 'Yes, with "See all moons".'],
     ['The details panel appears only when needed.', 'Yes.'],
     ['Anything estimated or not shown is clearly stated.', 'Yes: estimated asteroid sizes, hidden asteroids at far dates, missing Oort Cloud.'],
-    ['A test record shows real browser and device results.', 'In VERSION_HISTORY.md, for every version. iPhone results still missing.'],
+    ['A test record shows real browser and device results.', 'In VERSION_HISTORY.md, for every version, including the first iPhone test.'],
   ], [60, 40]),
   gap(),
 );
@@ -284,16 +286,36 @@ add(
   P('**Tests:** 12 asteroids against JPL Horizons: within 0.2 degrees for a year either side of the download date, and 1.5 degrees over 10 years for the main belt. Near-Earth asteroids can go badly wrong after a close pass (Apophis, 2029), which is why they are hidden sooner. Tapping, date limits and both views checked at phone size. **Not tested:** a real iPhone.'),
 );
 
+add(
+  H2('First test on the real iPhone - 24 December 2026'),
+  P('Version 4.2.0, opened in Safari over home Wi-Fi. Reported by the owner: movement is smooth, tapping a planet flies to it well, and asteroids are visible and can be tapped. **Pass.** Not separately reported yet: two-finger zoom, the time controls, turning the phone sideways, warmth and battery.'),
+  P('Owner\'s suggestion from this test: asteroids looked too round close up, and should look like rocks. That led to 4.3.0.'),
+
+  H2('4.3.0 - 24 December 2026'),
+  P('Parent: 4.2.0.'),
+  P('**Added**'),
+  B('Asteroids you visit are drawn as rocks instead of plain balls:'),
+  B('8 have NASA\'s measured shapes: Eros, Itokawa, Bennu, Vesta, Toutatis, Geographos, Kleopatra and Mithra.', 1),
+  B('Haumea has its measured egg shape and widths.', 1),
+  B('Those wider than 400 km, such as Ceres, stay round, because their own gravity has pulled them that way.', 1),
+  B('All others get one of 7 made-up rocky shapes, and their details say so, as agreed with the owner.', 1),
+  B('The 15,000 distant asteroids stay as dots, which is how they would look from that far away.'),
+  P('**Fixed:** Haumea showed as roughly 3,330 km, estimated from its brightness; it now shows its measured 2,322 × 1,704 × 1,026 km.'),
+  P('**Not included:** real shapes for Ryugu, Psyche and Apophis. NASA\'s shape-model archive blocks automated downloads, and the NASA 3D collection does not have them. Which way each asteroid is turned is not shown.'),
+  P('**Tests:** Eros and Itokawa come from NASA as two halves for 3D printing; the tool joins them back up, with the cut faces matching to within 0.09 percent. Eros, Itokawa, Bennu, Ceres, Haumea, Apophis and several unnamed asteroids checked by eye at phone and desktop size (pass). **Not tested:** the new shapes on the real iPhone.'),
+);
+
 // 10. Open
 add(
   H1('10. Open items and next steps'),
   H2('Still open'),
-  B('**The app has never run on the real iPhone.** Speed, touch and layout there are unknown.'),
+  B('**iPhone checks still to do:** two-finger zoom, the time controls, turning the phone sideways, warmth and battery, and the new rocky shapes.'),
+  B('Sizes of Eris and Makemake are estimated from brightness, assuming a dark surface. They are bright and icy, so the estimates are probably too large; their measured sizes should be added, as was done for Haumea.'),
   B('Solar flares and activity on the Sun are not built.'),
   B('JPL asks apps to give contact details in their requests. Ours does not yet; the owner needs to choose an address they are happy to share.'),
   B('Permission from JPL is needed before any public release that includes saved asteroid data. Gaia data cannot be used commercially.'),
   H2('Next ideas (not yet agreed)'),
-  N('Test on the iPhone over home Wi-Fi, including speed.'),
+  N('Finish the iPhone checks listed above.'),
   N('Close approaches to Earth, starting with Apophis on 13 April 2029. Fixed orbits cannot show this; it needs JPL\'s exact path.'),
   N('More Gaia stars, with their distances and motions.'),
   N('After the Solar System is accepted: nearby stars and the Milky Way.'),
